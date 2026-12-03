@@ -191,3 +191,112 @@ if ($('expNum')) {
   $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
   $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
 }
+  function gum(c) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Brak API (sprawdź HTTPS)'));
+  return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout 10s')), 10000))]);
+}
+async function arm() {
+  const b = startBtn();
+  if (autoActive) {
+    autoActive = false; if (b) { b.textContent = 'Start testu automatycznego'; b.classList.add('p'); }
+    setState('idle', 'Test zatrzymany'); return;
+  }
+  lastErr = ''; $('err').style.display = 'none';
+  setState('idle', 'Uruchamiam mikrofon i kamerę…');
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  try { ctx.resume(); } catch (e) {}
+  if (!an) {
+    try {
+      const as = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const src = ctx.createMediaStreamSource(as); an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
+      buf = new Float32Array(an.fftSize);
+    } catch (e) { an = null; lastErr = 'MIK: ' + (e.name || '') + ' ' + (e.message || ''); }
+  }
+  if (!camOk) {
+    try {
+      const vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
+      video.srcObject = vs; await video.play(); vtrack = vs.getVideoTracks()[0]; camOk = true;
+      await applyExposure();
+    } catch (e) { camOk = false; lastErr += ' | KAM: ' + (e.name || '') + ' ' + (e.message || ''); }
+  }
+  if (!an || !camOk) {
+    $('err').style.display = 'block'; $('err').textContent = 'Diagnostyka: ' + (lastErr.trim() || 'brak dostępu');
+    setState('idle', 'Nie uruchomiono'); return;
+  }
+  autoActive = true; if (b) { b.textContent = 'Zatrzymaj test'; b.classList.remove('p'); }
+  base = null; $('time').innerHTML = fmt(0);
+  if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
+  if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
+    rvfcOn = true; const cb = () => { camStep(); video.requestVideoFrameCallback(cb); }; video.requestVideoFrameCallback(cb);
+  }
+  setState('armed', 'Test aktywny: czekam na dźwięk…');
+}
+function camStep() {
+  if (!camOk || video.readyState < 2) return;
+  const R = roi(), m = $('pvmode').value;
+  c2.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 32, 24);
+  const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
+  let sr = 0, sg = 0, sb = 0;
+  for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
+  sr /= n; sg /= n; sb /= n;
+  const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+  $('fl').style.width = (lum / 255 * 100) + '%';
+  const jump = base === null ? 0 : lum - base;
+  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
+  base = base === null ? lum : base * 0.8 + lum * 0.2;
+  if (m === 'off') return;
+  pc.imageSmoothingEnabled = true;
+  if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
+  else if (m === 'roi') { pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120); tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6); pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r); }
+  else { pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')'; pc.fillRect(0, 0, 160, 120); }
+}
+function loop() {
+  const t = thr(), now = performance.now();
+  let pk = 0;
+  if (an) { an.getFloatTimeDomainData(buf); for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; } }
+  $('sl').style.width = Math.min(100, pk / 0.5 * 100) + '%';
+  if (!rvfcOn) camStep();
+  if (autoActive) {
+    if (mode === 'cooldown' && now >= cooldownUntil) setState('armed', 'Czekam na dźwięk…');
+    else if (mode === 'armed' && pk >= t.s) start(now);
+    else if (mode === 'running') {
+      const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
+      if (elapsed > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 200; setState('cooldown', 'Brak błysku (>400 ms) — reset…'); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+function start(now) { t0 = now || performance.now(); setState('running', 'Dźwięk wykryty. Czekam na błysk…'); }
+function finish(now) {
+  const dt = (now || performance.now()) - t0;
+  $('time').innerHTML = fmt(dt); cooldownUntil = performance.now() + COOLDOWN_MS;
+  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
+    setState('done', 'Zmierzono: ' + dt.toFixed(1) + ' ms');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    results.push(dt); renderHist();
+  } else setState('cooldown', 'Odrzucono (' + dt.toFixed(1) + ' ms poza 5–300 ms)');
+  mode = 'cooldown';
+}
+function renderHist() {
+  $('empty').style.display = results.length ? 'none' : 'block';
+  if (!results.length) {
+    if ($('lastRes')) $('lastRes').textContent = '—';
+    if ($('avgRes')) $('avgRes').textContent = '—';
+    $('hist').innerHTML = ''; return;
+  }
+  const last = results[results.length - 1];
+  if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
+  if ($('avgRes')) {
+    if (results.length >= 5) {
+      const avg = results.slice(-5).reduce((a, b) => a + b, 0) / 5;
+      $('avgRes').textContent = avg.toFixed(1) + ' ms';
+    } else $('avgRes').textContent = 'Test ' + results.length + '/5';
+  }
+  $('hist').innerHTML = results.slice().reverse().map((r, i) => '<li>#' + (results.length - i) + ': ' + (r / 1000).toFixed(3) + ' s' + (i < 5 ? ' (w średniej 5)' : '') + '</li>').join('');
+}
+if (startBtn()) startBtn().onclick = arm;
+$('reset').onclick = () => {
+  results = []; renderHist(); $('time').innerHTML = fmt(0); base = null;
+  setState(autoActive ? 'armed' : 'idle', autoActive ? 'Zresetowano: czekam na dźwięk…' : 'Gotowy');
+};
+
