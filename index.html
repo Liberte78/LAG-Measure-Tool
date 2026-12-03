@@ -125,23 +125,19 @@ window.onerror = (m, u, l) => {
   const e = document.getElementById('err');
   if (e) { e.style.display = 'block'; e.textContent = 'Błąd JS (linia ' + l + '): ' + m; }
 };
-
 const $ = id => document.getElementById(id);
+const startBtn = () => $('autoBtn') || $('arm');
 const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
 const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
 const tn = document.createElement('canvas'); tn.width = 8; tn.height = 6; const tc = tn.getContext('2d');
-
 const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 450;
 
 let ctx = null, an = null, buf = null, vtrack = null, camOk = false, autoActive = false,
-    mode = 'idle', t0 = 0, cooldownUntil = 0, base = null,
-    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
+    mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
 
 function setState(m, txt) {
-  mode = m;
-  const s = $('state');
-  s.textContent = txt;
+  mode = m; const s = $('state'); s.textContent = txt;
   s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : '';
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
@@ -153,233 +149,45 @@ function roi() {
 function updUI() {
   const t = thr(), r = $('roi').value;
   $('st').style.left = (t.s / 0.5 * 100) + '%'; $('ft').style.left = t.f + '%';
-  $('fv').textContent = '(skok ≥ ' + t.f + '/255)';
-  $('roiv').textContent = r + '% kadru';
-  const b = $('box').style, o = (100 - r) / 2;
-  b.left = o + '%'; b.top = o + '%'; b.width = r + '%'; b.height = r + '%';
+  $('fv').textContent = '(skok ≥ ' + t.f + '/255)'; $('roiv').textContent = r + '% kadru';
+  const b = $('box').style, o = (100 - r) / 2; b.left = o + '%'; b.top = o + '%'; b.width = r + '%'; b.height = r + '%';
   $('pv').style.filter = $('pvmode').value === 'avg' ? 'none' : 'blur(5px)';
   $('pv').style.display = $('pvmode').value === 'off' ? 'none' : 'block';
 }
 ['sthr', 'fthr', 'roi', 'pvmode'].forEach(id => $(id).addEventListener('input', updUI));
 updUI();
 
-function clampExpMs(v) {
-  const n = parseFloat(v);
-  if (isNaN(n)) return 8;
-  return Math.min(40, Math.max(0.5, n));
-}
-
+function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
 async function applyExposure() {
-  const info = $('expinfo');
-  const m = $('expmode').value;
+  const info = $('expinfo'), m = $('expmode').value;
   $('exprow').style.display = m === 'manual' ? 'block' : 'none';
   if ($('expNum')) $('expv').textContent = clampExpMs($('expNum').value).toFixed(1) + ' ms';
-
   if (!vtrack) return;
   let caps = {}; try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
-  const okManual = caps.exposureTime && (caps.exposureMode || []).includes('manual');
-  if (!okManual) {
-    expCaps = null; $('exprow').style.display = 'none';
-    info.textContent = 'Kamera nie udostępnia ręcznego naświetlania.';
-    return;
+  if (!caps.exposureTime || !(caps.exposureMode || []).includes('manual')) {
+    expCaps = null; $('exprow').style.display = 'none'; info.textContent = 'Kamera nie udostępnia ręcznego naświetlania.'; return;
   }
   const et = caps.exposureTime, sl = $('exp'), num = $('expNum');
-  const minMs = Math.min(40, Math.max(0.5, et.min / 10));
-  const maxMs = Math.max(minMs, Math.min(40, et.max / 10));
-
+  const minMs = Math.min(40, Math.max(0.5, et.min / 10)), maxMs = Math.max(minMs, Math.min(40, et.max / 10));
   if (!expCaps) {
     sl.min = minMs; sl.max = maxMs; sl.step = 0.5;
     if (num) { num.min = minMs; num.max = maxMs; num.step = 0.5; }
-    const startVal = Math.min(maxMs, Math.max(minMs, 8));
-    sl.value = startVal; if (num) num.value = startVal;
+    const v0 = Math.min(maxMs, Math.max(minMs, 8)); sl.value = v0; if (num) num.value = v0;
   }
   expCaps = et;
-
   const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
-  const safeMinUnits = Math.min(et.max, Math.max(et.min, 15));
-  const manualUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
-  $('expv').textContent = (m === 'min' ? (safeMinUnits / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
-
+  const safeMin = Math.min(et.max, Math.max(et.min, 15));
+  const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
+  $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
   try {
-    if (m === 'auto') await vtrack.applyConstraints({ advanced: [{ exposureMode: 'continuous' }] });
-    else await vtrack.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: m === 'min' ? safeMinUnits : manualUnits }] });
+    await vtrack.applyConstraints({ advanced: [m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits }] });
     const st = vtrack.getSettings();
-    info.textContent = 'Zakres: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
-      + (st.exposureTime != null ? ' Ustawiono: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
-      + (st.frameRate ? ' FPS: ' + Math.round(st.frameRate) : '');
+    info.textContent = 'Zakres: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.' + (st.exposureTime != null ? ' Ustawiono: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '');
   } catch (e) { info.textContent = 'Błąd ekspozycji: ' + (e.name || e.message); }
 }
 $('expmode').addEventListener('input', applyExposure);
 $('exp').addEventListener('input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
 if ($('expNum')) {
-  $('expNum').addEventListener('input', () => {
-    const raw = parseFloat($('expNum').value);
-    if (!isNaN(raw) && raw > 40) $('expNum').value = 40;
-    $('exp').value = clampExpMs($('expNum').value);
-    applyExposure();
-  });
-  $('expNum').addEventListener('blur', () => {
-    const c = clampExpMs($('expNum').value);
-    $('expNum').value = c; $('exp').value = c;
-    applyExposure();
-  });
+  $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
+  $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
 }
-
-function gum(c) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return Promise.reject(new Error('Brak navigator.mediaDevices (sprawdź HTTPS i przeglądarkę)'));
-  }
-  return Promise.race([
-    navigator.mediaDevices.getUserMedia(c),
-    new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout 10s bez odpowiedzi')), 10000))
-  ]);
-}
-
-async function arm() {
-  if (autoActive) {
-    autoActive = false;
-    $('arm').textContent = 'Start testu automatycznego';
-    $('arm').classList.add('p');
-    setState('idle', 'Test zatrzymany');
-    return;
-  }
-
-  lastErr = ''; $('err').style.display = 'none';
-  setState('idle', 'Uruchamiam mikrofon i kamerę…');
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  try { ctx.resume(); } catch (e) {}
-
-  if (!an) {
-    try {
-      const as = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      const src = ctx.createMediaStreamSource(as); an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
-      buf = new Float32Array(an.fftSize);
-    } catch (e) { an = null; lastErr = 'MIK: ' + (e.name || '') + ' ' + (e.message || ''); }
-  }
-  if (!camOk) {
-    try {
-      const vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
-      video.srcObject = vs; await video.play(); vtrack = vs.getVideoTracks()[0]; camOk = true;
-      await applyExposure();
-    } catch (e) { camOk = false; lastErr += ' | KAM: ' + (e.name || '') + ' ' + (e.message || ''); }
-  }
-
-  if (!an || !camOk) {
-    $('err').style.display = 'block';
-    $('err').textContent = 'Diagnostyka: ' + (lastErr.trim() || 'nieznany błąd');
-    setState('idle', 'Nie uruchomiono');
-    return;
-  }
-
-  autoActive = true;
-  $('arm').textContent = 'Zatrzymaj test';
-  $('arm').classList.remove('p');
-  base = null; $('time').innerHTML = fmt(0);
-  if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
-  if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
-    rvfcOn = true;
-    const cb = () => { camStep(); video.requestVideoFrameCallback(cb); };
-    video.requestVideoFrameCallback(cb);
-  }
-  setState('armed', 'Test aktywny: czekam na dźwięk…');
-}
-
-function camStep() {
-  if (!camOk || video.readyState < 2) return;
-  const R = roi(), m = $('pvmode').value;
-  c2.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 32, 24);
-  const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
-  let sr = 0, sg = 0, sb = 0;
-  for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
-  sr /= n; sg /= n; sb /= n;
-  const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-  $('fl').style.width = (lum / 255 * 100) + '%';
-  const jump = base === null ? 0 : lum - base;
-  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
-  base = base === null ? lum : base * 0.8 + lum * 0.2;
-  if (m === 'off') return;
-  pc.imageSmoothingEnabled = true;
-  if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
-  else if (m === 'roi') {
-    pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120);
-    tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6);
-    pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r);
-  } else { pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')'; pc.fillRect(0, 0, 160, 120); }
-}
-
-function loop() {
-  const t = thr(), now = performance.now();
-  let pk = 0;
-  if (an) { an.getFloatTimeDomainData(buf); for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; } }
-  $('sl').style.width = Math.min(100, pk / 0.5 * 100) + '%';
-  if (!rvfcOn) camStep();
-
-  if (autoActive) {
-    if (mode === 'cooldown' && now >= cooldownUntil) {
-      setState('armed', 'Czekam na dźwięk…');
-    } else if (mode === 'armed' && pk >= t.s) {
-      start(now);
-    } else if (mode === 'running') {
-      const elapsed = now - t0;
-      $('time').innerHTML = fmt(elapsed);
-      if (elapsed > TIMEOUT_MS) {
-        $('time').innerHTML = fmt(0);
-        cooldownUntil = now + 200;
-        setState('cooldown', 'Brak błysku (>400 ms) — reset…');
-      }
-    }
-  }
-  requestAnimationFrame(loop);
-}
-
-function start(now) { t0 = now || performance.now(); setState('running', 'Dźwięk wykryty. Czekam na błysk…'); }
-function finish(now) {
-  const dt = (now || performance.now()) - t0;
-  $('time').innerHTML = fmt(dt);
-  cooldownUntil = performance.now() + COOLDOWN_MS;
-  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    setState('done', 'Zmierzono: ' + dt.toFixed(1) + ' ms');
-    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    results.push(dt);
-    renderHist();
-  } else {
-    setState('cooldown', 'Odrzucono (' + dt.toFixed(1) + ' ms poza 5–300 ms)');
-  }
-  mode = 'cooldown';
-}
-
-function renderHist() {
-  $('empty').style.display = results.length ? 'none' : 'block';
-  if (results.length === 0) {
-    if ($('lastRes')) $('lastRes').textContent = '—';
-    if ($('avgRes')) $('avgRes').textContent = '—';
-    $('hist').innerHTML = '';
-    return;
-  }
-  const last = results[results.length - 1];
-  if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
-
-  if ($('avgRes')) {
-    if (results.length >= 5) {
-            const last5 = results.slice(-5);
-      const avg = last5.reduce((a, b) => a + b, 0) / 5;
-      $('avgRes').textContent = avg.toFixed(1) + ' ms';
-    } else {
-      $('avgRes').textContent = 'Test ' + results.length + '/5';
-    }
-  }
-
-  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
-    const num = results.length - i;
-    const tag = i < 5 ? ' (w średniej 5)' : '';
-    return '<li>#' + num + ': ' + (r / 1000).toFixed(3) + ' s' + tag + '</li>';
-  }).join('');
-}
-
-$('arm').onclick = arm;
-$('reset').onclick = () => {
-  results = []; renderHist();
-  $('time').innerHTML = fmt(0); base = null;
-  setState(autoActive ? 'armed' : 'idle', autoActive ? 'Zresetowano: czekam na dźwięk…' : 'Gotowy');
-};
-
