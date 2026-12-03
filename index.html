@@ -172,33 +172,75 @@ async function applyExposure() {
   $('exprow').style.display = m === 'manual' ? 'block' : 'none';
   if ($('expNum')) $('expv').textContent = clampExpMs($('expNum').value).toFixed(1) + ' ms';
   if (!vtrack) return;
-  let caps = {}; try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
-  if (!caps.exposureTime || !(caps.exposureMode || []).includes('manual')) {
-    expCaps = null; $('exprow').style.display = 'none'; info.textContent = 'Kamera nie udostępnia ręcznego naświetlania.'; return;
+
+  let caps = {};
+  try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
+
+  // 1. Zawsze wymuszamy najwyższy możliwy klatkaż (żeby w ciemnym pokoju nie spadł do 15-24 fps)
+  const maxFps = caps.frameRate?.max ? Math.min(120, caps.frameRate.max) : 60;
+  try {
+    await vtrack.applyConstraints({ frameRate: { ideal: maxFps, min: Math.min(60, maxFps) } });
+  } catch (e) {}
+
+  // 2. Blokujemy ciągły autofokus i balans bieli, żeby kamera nie "pływała" w ciemności
+  const advLocks = {};
+  if ((caps.focusMode || []).includes('manual')) advLocks.focusMode = 'manual';
+  else if ((caps.focusMode || []).includes('single-shot')) advLocks.focusMode = 'single-shot';
+  if ((caps.whiteBalanceMode || []).includes('manual')) advLocks.whiteBalanceMode = 'manual';
+
+  const okManual = caps.exposureTime && (caps.exposureMode || []).includes('manual');
+  if (!okManual) {
+    expCaps = null;
+    $('exprow').style.display = 'none';
+    // Fallback (np. iOS/Safari): obniżamy kompensację ekspozycji na minimum -> wymusza szybki czas i wysoki FPS
+    if (caps.exposureCompensation) {
+      advLocks.exposureCompensation = caps.exposureCompensation.min;
+    }
+    try {
+      if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] });
+    } catch (e) {}
+    const st = vtrack.getSettings ? vtrack.getSettings() : {};
+    info.textContent = 'Brak ręcznej migawki (wymuszono max FPS'
+      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '')
+      + ' oraz niską ekspozycję pod ciemny pokój).';
+    return;
   }
+
   const et = caps.exposureTime, sl = $('exp'), num = $('expNum');
-  const minMs = Math.min(40, Math.max(0.5, et.min / 10)), maxMs = Math.max(minMs, Math.min(40, et.max / 10));
+  const minMs = Math.min(40, Math.max(0.5, et.min / 10));
+  const maxMs = Math.max(minMs, Math.min(40, et.max / 10));
   if (!expCaps) {
     sl.min = minMs; sl.max = maxMs; sl.step = 0.5;
     if (num) { num.min = minMs; num.max = maxMs; num.step = 0.5; }
-    const v0 = Math.min(maxMs, Math.max(minMs, 8)); sl.value = v0; if (num) num.value = v0;
+    const v0 = Math.min(maxMs, Math.max(minMs, 8));
+    sl.value = v0; if (num) num.value = v0;
   }
   expCaps = et;
+
   const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
   const safeMin = Math.min(et.max, Math.max(et.min, 15));
   const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
   $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
+
+  const expConstraint = m === 'auto'
+    ? { exposureMode: 'continuous' }
+    : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
+
+  // 3. W trybie ręcznym/najkrótszym podbijamy ISO w ciemnym pokoju, żeby błysk był wyraźny bez wydłużania czasu
+  if (m !== 'auto' && caps.iso) {
+    expConstraint.iso = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * 0.85);
+  }
+
   try {
-    await vtrack.applyConstraints({ advanced: [m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits }] });
+    await vtrack.applyConstraints({ advanced: [Object.assign(advLocks, expConstraint)] });
     const st = vtrack.getSettings();
-    info.textContent = 'Zakres: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.' + (st.exposureTime != null ? ' Ustawiono: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '');
-  } catch (e) { info.textContent = 'Błąd ekspozycji: ' + (e.name || e.message); }
-}
-$('expmode').addEventListener('input', applyExposure);
-$('exp').addEventListener('input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
-if ($('expNum')) {
-  $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
-  $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
+    info.textContent = 'Zakres: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
+      + (st.exposureTime != null ? ' Czas: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
+      + (st.iso != null ? ' ISO: ' + Math.round(st.iso) + '.' : '')
+      + (st.frameRate ? ' FPS: ' + Math.round(st.frameRate) + '.' : '');
+  } catch (e) {
+    info.textContent = 'Błąd ekspozycji: ' + (e.name || e.message);
+  }
 }
   function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Brak API (sprawdź HTTPS)'));
