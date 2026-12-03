@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test błysku 100 ms</title>
+<title>Test błysku 100 ms (PC / PS5)</title>
 <style>
   html, body {
     margin: 0;
@@ -31,6 +31,7 @@
   }
   #ui {
     text-align: center;
+    padding: 20px;
     transition: opacity 0.15s;
   }
   button {
@@ -51,18 +52,26 @@
     font-size: 14px;
     margin: 12px 0 0;
   }
+  #padStatus {
+    color: #69db7c;
+    font-size: 13px;
+    margin-top: 8px;
+  }
 </style>
 </head>
 <body>
   <div id="ui">
     <button id="fsBtn" type="button">Włącz pełny ekran</button>
-    <p>Kliknij LPM lub naciśnij Spację → błysk 100 ms</p>
+    <p>Kliknij LPM, naciśnij Spację lub dowolny przycisk pada (PS5 / PC) → błysk 100 ms</p>
+    <div id="padStatus">Szukam kontrolera (naciśnij przycisk na padzie)…</div>
   </div>
 
 <script>
   const FLASH_MS = 100;
   const fsBtn = document.getElementById('fsBtn');
+  const padStatus = document.getElementById('padStatus');
   let timer = null;
+  let prevButtons = {};
 
   function triggerFlash() {
     document.body.classList.add('flash');
@@ -72,10 +81,7 @@
     }, FLASH_MS);
   }
 
-  fsBtn.addEventListener('mousedown', (e) => {
-    e.stopPropagation(); // kliknięcie samego przycisku nie wywołuje błysku
-  });
-
+  fsBtn.addEventListener('mousedown', (e) => e.stopPropagation());
   fsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!document.fullscreenElement) {
@@ -85,18 +91,44 @@
     }
   });
 
-  // Reakcja natychmiast przy wciśnięciu LPM
+  // Mysz (LPM)
   window.addEventListener('mousedown', (e) => {
     if (e.button === 0) triggerFlash();
   });
 
-  // Reakcja natychmiast przy wciśnięciu Spacji
+  // Klawiatura (Spacja)
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !e.repeat) {
       e.preventDefault();
       triggerFlash();
     }
   });
+
+  // Kontroler (PS5 DualSense / Xbox / Gamepad API)
+  function pollGamepads() {
+    if (navigator.getGamepads) {
+      const pads = navigator.getGamepads();
+      let connectedName = '';
+      for (let i = 0; i < pads.length; i++) {
+        const pad = pads[i];
+        if (!pad) continue;
+        connectedName = pad.id;
+        for (let b = 0; b < pad.buttons.length; b++) {
+          const pressed = pad.buttons[b].pressed;
+          const key = i + '_' + b;
+          if (pressed && !prevButtons[key]) {
+            triggerFlash();
+          }
+          prevButtons[key] = pressed;
+        }
+      }
+      if (connectedName) {
+        padStatus.textContent = 'Kontroler aktywny: ' + connectedName;
+      }
+    }
+    requestAnimationFrame(pollGamepads);
+  }
+  requestAnimationFrame(pollGamepads);
 </script>
 </body>
 </html>
