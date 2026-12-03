@@ -59,8 +59,8 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
       <span>Ostatni wynik</span>
       <strong id="lastRes">—</strong>
     </div>
-    <div class="stat">
-      <span>Średnia (ostatnie 5)</span>
+      <div class="stat">
+      <span id="avgLabel">Średnia (5 najkrótszych)</span>
       <strong id="avgRes">—</strong>
     </div>
   </div>
@@ -139,11 +139,12 @@ const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
 const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
 const tn = document.createElement('canvas'); tn.width = 8; tn.height = 6; const tc = tn.getContext('2d');
-const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 450;
+const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 250;
 
 let ctx = null, an = null, buf = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, lockedBase = null,
     results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
+
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
@@ -288,11 +289,33 @@ function camStep() {
   c2.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 32, 24);
   const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
   let sr = 0, sg = 0, sb = 0;
-  const lums = new Float32Array(n);
-  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-    sr += d[i]; sg += d[i + 1]; sb += d[i + 2];
-    lums[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
+  sr /= n; sg /= n; sb /= n;
+
+  const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+  $('fl').style.width = (lum / 255 * 100) + '%';
+
+  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
+  const jump = refBase === null ? 0 : lum - refBase;
+
+  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
+
+  if (mode === 'armed' || mode === 'idle') {
+    base = base === null ? lum : base * 0.85 + lum * 0.15;
   }
+
+  if (m === 'off') return;
+  pc.imageSmoothingEnabled = true;
+  if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
+  else if (m === 'roi') {
+    pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120);
+    tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6);
+    pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r);
+  } else {
+    pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
+    pc.fillRect(0, 0, 160, 120);
+  }
+}
   sr /= n; sg /= n; sb /= n;
 
   // Średnia z najjaśniejszych 25% pikseli w ramce (błysk nie jest rozwodniony przez ciemne obrzeża)
@@ -344,29 +367,63 @@ function loop() {
     }
   }
   requestAnimationFrame(loop);
-}
-function start(now) {
+}function start(now) {
   t0 = now || performance.now();
-  lockedBase = base; // Zamrażamy jasność sprzed błysku!
+  lockedBase = base;
   setState('running', 'Dźwięk wykryty. Czekam na błysk…');
 }
+
 function finish(now) {
   const dt = (now || performance.now()) - t0;
-  $('time').innerHTML = fmt(dt); cooldownUntil = performance.now() + COOLDOWN_MS;
+  $('time').innerHTML = fmt(dt);
+  cooldownUntil = performance.now() + COOLDOWN_MS;
   if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
     setState('done', 'Zmierzono: ' + dt.toFixed(1) + ' ms');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    results.push(dt); renderHist();
-  } else setState('cooldown', 'Odrzucono (' + dt.toFixed(1) + ' ms poza 5–300 ms)');
+    results.push(dt);
+    renderHist();
+  } else {
+    setState('cooldown', 'Odrzucono (' + dt.toFixed(1) + ' ms poza 5–300 ms)');
+  }
   mode = 'cooldown';
 }
+
 function renderHist() {
   $('empty').style.display = results.length ? 'none' : 'block';
   if (!results.length) {
     if ($('lastRes')) $('lastRes').textContent = '—';
+    if ($('avgLabel')) $('avgLabel').textContent = 'Średnia (5 najkrótszych)';
     if ($('avgRes')) $('avgRes').textContent = '—';
-    $('hist').innerHTML = ''; return;
+    $('hist').innerHTML = '';
+    return;
   }
+
+  const last = results[results.length - 1];
+  if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
+
+  const bucket = Math.floor(results.length / 5) * 5;
+  if ($('avgLabel')) {
+    $('avgLabel').textContent = 'Średnia (' + (bucket || 5) + ' najkrótszych)';
+  }
+
+  if ($('avgRes')) {
+    if (bucket >= 5) {
+      const bestN = results.slice().sort((a, b) => a - b).slice(0, bucket);
+      const avg = bestN.reduce((sum, v) => sum + v, 0) / bucket;
+      $('avgRes').textContent = avg.toFixed(1) + ' ms';
+    } else {
+      $('avgRes').textContent = 'Test ' + results.length + '/5';
+    }
+  }
+
+  const cutoff = bucket >= 5 ? results.slice().sort((a, b) => a - b)[bucket - 1] : Infinity;
+
+  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
+    const num = results.length - i;
+    const tag = (bucket >= 5 && r <= cutoff) ? ' ★' : '';
+    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms (' + (r / 1000).toFixed(3) + ' s)' + tag + '</li>';
+  }).join('');
+}
   const last = results[results.length - 1];
   if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
   if ($('avgRes')) {
