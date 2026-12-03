@@ -142,7 +142,8 @@ const tn = document.createElement('canvas'); tn.width = 8; tn.height = 6; const 
 const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 450;
 
 let ctx = null, an = null, buf = null, vtrack = null, camOk = false, autoActive = false,
-    mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
+    mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, lockedBase = null,
+    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
@@ -245,18 +246,46 @@ function camStep() {
   c2.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 32, 24);
   const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
   let sr = 0, sg = 0, sb = 0;
-  for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
+  const lums = new Float32Array(n);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    sr += d[i]; sg += d[i + 1]; sb += d[i + 2];
+    lums[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  }
   sr /= n; sg /= n; sb /= n;
-  const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+
+  // Średnia z najjaśniejszych 25% pikseli w ramce (błysk nie jest rozwodniony przez ciemne obrzeża)
+  lums.sort();
+  let topSum = 0;
+  const startIdx = Math.floor(n * 0.75);
+  for (let i = startIdx; i < n; i++) topSum += lums[i];
+  const lum = topSum / (n - startIdx);
+
   $('fl').style.width = (lum / 255 * 100) + '%';
-  const jump = base === null ? 0 : lum - base;
-  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
-  base = base === null ? lum : base * 0.8 + lum * 0.2;
+
+  // Porównujemy do zamrożonego tła sprzed dźwięku (lockedBase), żeby narastający błysk nie uciekał
+  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
+  const jump = refBase === null ? 0 : lum - refBase;
+
+  if (autoActive && mode === 'running' && jump >= thr().f) {
+    finish(performance.now());
+  }
+
+  // Aktualizujemy tło TYLKO gdy nie trwa pomiar (nie podbijamy bazy w trakcie błysku)
+  if (mode !== 'running') {
+    base = base === null ? lum : base * 0.85 + lum * 0.15;
+  }
+
   if (m === 'off') return;
   pc.imageSmoothingEnabled = true;
   if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
-  else if (m === 'roi') { pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120); tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6); pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r); }
-  else { pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')'; pc.fillRect(0, 0, 160, 120); }
+  else if (m === 'roi') {
+    pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120);
+    tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6);
+    pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r);
+  } else {
+    pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
+    pc.fillRect(0, 0, 160, 120);
+  }
 }
 function loop() {
   const t = thr(), now = performance.now();
@@ -274,7 +303,11 @@ function loop() {
   }
   requestAnimationFrame(loop);
 }
-function start(now) { t0 = now || performance.now(); setState('running', 'Dźwięk wykryty. Czekam na błysk…'); }
+function start(now) {
+  t0 = now || performance.now();
+  lockedBase = base; // Zamrażamy jasność sprzed błysku!
+  setState('running', 'Dźwięk wykryty. Czekam na błysk…');
+}
 function finish(now) {
   const dt = (now || performance.now()) - t0;
   $('time').innerHTML = fmt(dt); cooldownUntil = performance.now() + COOLDOWN_MS;
