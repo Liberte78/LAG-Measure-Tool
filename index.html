@@ -43,84 +43,7 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
 </style>
 </head>
-<body>
-<main>
-<h1>Stoper: dźwięk → błysk</h1>
-<p class="sub">Test automatyczny: dźwięk uruchamia, błysk zatrzymuje (zakres: 5–300 ms, reset po 400 ms).</p>
-
-<div class="card">
-  <div id="time">0.000<small> s</small></div>
-  <div id="state">Gotowy</div>
-  <p class="note" id="err" style="display:none;text-align:center">Przeglądarka zablokowała dostęp. Otwórz stronę z własnego adresu HTTPS (nie w osadzonym oknie).</p>
-
-  <div class="stats">
-    <div class="stat">
-      <span>Ostatni wynik</span>
-      <strong id="lastRes">—</strong>
-    </div>
-    <div class="stat">
-      <span>Średnia (ostatnie 5)</span>
-      <strong id="avgRes">—</strong>
-    </div>
-  </div>
-
-  <div class="row">
-    <button class="p" id="arm">Start testu automatycznego</button>
-    <button id="reset">Reset</button>
-  </div>
-</div>
-
-<div class="card">
-  <strong>Podgląd i obszar pomiaru</strong>
-  <div class="pvw"><canvas id="pv" width="160" height="120"></canvas><div id="box"></div></div>
-  <video id="vid" playsinline muted></video>
-  <label for="pvmode">Co pokazywać z kamery</label>
-  <select id="pvmode">
-    <option value="blur">Rozmyty obraz (silne uśrednienie)</option>
-    <option value="roi">Tylko środek (rozmyty)</option>
-    <option value="avg">Jeden uśredniony kolor</option>
-    <option value="off">Ukryty</option>
-  </select>
-  <label for="roi">Obszar pomiaru w środku kadru: <span id="roiv"></span></label>
-  <input type="range" id="roi" min="5" max="100" value="30">
-  <p class="note">Błysk jest wykrywany tylko w ramce pomarańczowej, więc resztę kadru możesz ignorować.</p>
-</div>
-
-<div class="card">
-  <strong>Czas naświetlania kamery</strong>
-  <label for="expmode">Tryb</label>
-  <select id="expmode">
-    <option value="min">Najkrótszy możliwy</option>
-    <option value="manual">Własny (max 40 ms)</option>
-    <option value="auto">Automatyczny</option>
-  </select>
-  <div id="exprow" style="display:none">
-    <label for="exp">Własny czas (ms, max 40): <span id="expv"></span></label>
-    <div class="row" style="margin-top:4px">
-      <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
-      <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
-    </div>
-  </div>
-  <p class="note" id="expinfo">Ustawię po uruchomieniu kamery.</p>
-</div>
-
-<div class="card">
-  <label style="margin-top:0">Dźwięk: poziom i próg</label>
-  <div class="meter"><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="20">
-  <label>Błysk: jasność i próg skoku <span id="fv"></span></label>
-  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="3" max="100" value="25">
-</div>
-
-<div class="card">
-  <strong>Pomiary (5–300 ms)</strong>
-  <ol id="hist"></ol>
-  <p class="note" id="empty">Brak pomiarów.</p>
-  <p class="note">Dokładność ogranicza klatkaż kamery i opóźnienie mikrofonu. Wynik to czas od wykrycia dźwięku do wykrycia błysku.</p>
-</div>
-</main>
-<script>
+  <script>
 window.onerror = (m, u, l) => {
   const e = document.getElementById('err');
   if (e) { e.style.display = 'block'; e.textContent = 'Błąd JS (linia ' + l + '): ' + m; }
@@ -300,3 +223,81 @@ $('reset').onclick = () => {
   setState(autoActive ? 'armed' : 'idle', autoActive ? 'Zresetowano: czekam na dźwięk…' : 'Gotowy');
 };
 </script>
+<body>
+<main>
+<h1>Stoper: dźwięk → błysk</h1>
+<p class="sub">Test automatyczny: dźwięk uruchamia, błysk zatrzymuje (zakres: 5–300 ms, reset po 400 ms).</p>
+
+<div class="card">
+  <div id="time">0.000<small> s</small></div>
+  <div id="state">Gotowy</div>
+  <p class="note" id="err" style="display:none;text-align:center">Przeglądarka zablokowała dostęp. Otwórz stronę z własnego adresu HTTPS (nie w osadzonym oknie).</p>
+
+  <div class="stats">
+    <div class="stat">
+      <span>Ostatni wynik</span>
+      <strong id="lastRes">—</strong>
+    </div>
+    <div class="stat">
+      <span>Średnia (ostatnie 5)</span>
+      <strong id="avgRes">—</strong>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="p" id="arm">Start testu automatycznego</button>
+    <button id="reset">Reset</button>
+  </div>
+</div>
+
+<div class="card">
+  <strong>Podgląd i obszar pomiaru</strong>
+  <div class="pvw"><canvas id="pv" width="160" height="120"></canvas><div id="box"></div></div>
+  <video id="vid" playsinline muted></video>
+  <label for="pvmode">Co pokazywać z kamery</label>
+  <select id="pvmode">
+    <option value="blur">Rozmyty obraz (silne uśrednienie)</option>
+    <option value="roi">Tylko środek (rozmyty)</option>
+    <option value="avg">Jeden uśredniony kolor</option>
+    <option value="off">Ukryty</option>
+  </select>
+  <label for="roi">Obszar pomiaru w środku kadru: <span id="roiv"></span></label>
+  <input type="range" id="roi" min="5" max="100" value="30">
+  <p class="note">Błysk jest wykrywany tylko w ramce pomarańczowej, więc resztę kadru możesz ignorować.</p>
+</div>
+
+<div class="card">
+  <strong>Czas naświetlania kamery</strong>
+  <label for="expmode">Tryb</label>
+  <select id="expmode">
+    <option value="min">Najkrótszy możliwy</option>
+    <option value="manual">Własny (max 40 ms)</option>
+    <option value="auto">Automatyczny</option>
+  </select>
+  <div id="exprow" style="display:none">
+    <label for="exp">Własny czas (ms, max 40): <span id="expv"></span></label>
+    <div class="row" style="margin-top:4px">
+      <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
+      <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
+    </div>
+  </div>
+  <p class="note" id="expinfo">Ustawię po uruchomieniu kamery.</p>
+</div>
+
+<div class="card">
+  <label style="margin-top:0">Dźwięk: poziom i próg</label>
+  <div class="meter"><i id="sl"></i><b id="st"></b></div>
+  <input type="range" id="sthr" min="1" max="100" value="20">
+  <label>Błysk: jasność i próg skoku <span id="fv"></span></label>
+  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
+  <input type="range" id="fthr" min="3" max="100" value="25">
+</div>
+
+<div class="card">
+  <strong>Pomiary (5–300 ms)</strong>
+  <ol id="hist"></ol>
+  <p class="note" id="empty">Brak pomiarów.</p>
+  <p class="note">Dokładność ogranicza klatkaż kamery i opóźnienie mikrofonu. Wynik to czas od wykrycia dźwięku do wykrycia błysku.</p>
+</div>
+</main>
+
