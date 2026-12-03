@@ -243,6 +243,15 @@ async function applyExposure() {
     info.textContent = 'Błąd ekspozycji: ' + (e.name || e.message);
   }
 }
+    
+    $('expmode').addEventListener('input', applyExposure);
+$('exp').addEventListener('input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
+if ($('expNum')) {
+  $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
+  $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
+}
+
+    
   function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Brak API (sprawdź HTTPS)'));
   return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout 10s')), 10000))]);
@@ -316,42 +325,7 @@ function camStep() {
     pc.fillRect(0, 0, 160, 120);
   }
 }
-  sr /= n; sg /= n; sb /= n;
 
-  // Średnia z najjaśniejszych 25% pikseli w ramce (błysk nie jest rozwodniony przez ciemne obrzeża)
-  lums.sort();
-  let topSum = 0;
-  const startIdx = Math.floor(n * 0.75);
-  for (let i = startIdx; i < n; i++) topSum += lums[i];
-  const lum = topSum / (n - startIdx);
-
-  $('fl').style.width = (lum / 255 * 100) + '%';
-
-  // Porównujemy do zamrożonego tła sprzed dźwięku (lockedBase), żeby narastający błysk nie uciekał
-  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
-  const jump = refBase === null ? 0 : lum - refBase;
-
-  if (autoActive && mode === 'running' && jump >= thr().f) {
-    finish(performance.now());
-  }
-
-  // Aktualizujemy tło TYLKO gdy nie trwa pomiar (nie podbijamy bazy w trakcie błysku)
-  if (mode !== 'running') {
-    base = base === null ? lum : base * 0.85 + lum * 0.15;
-  }
-
-  if (m === 'off') return;
-  pc.imageSmoothingEnabled = true;
-  if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
-  else if (m === 'roi') {
-    pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120);
-    tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6);
-    pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r);
-  } else {
-    pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
-    pc.fillRect(0, 0, 160, 120);
-  }
-}
 function loop() {
   const t = thr(), now = performance.now();
   let pk = 0;
@@ -367,7 +341,9 @@ function loop() {
     }
   }
   requestAnimationFrame(loop);
-}function start(now) {
+}
+
+function start(now) {
   t0 = now || performance.now();
   lockedBase = base;
   setState('running', 'Dźwięk wykryty. Czekam na błysk…');
@@ -424,21 +400,16 @@ function renderHist() {
     return '<li>#' + num + ': ' + r.toFixed(1) + ' ms (' + (r / 1000).toFixed(3) + ' s)' + tag + '</li>';
   }).join('');
 }
-  const last = results[results.length - 1];
-  if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
-  if ($('avgRes')) {
-    if (results.length >= 5) {
-      const avg = results.slice(-5).reduce((a, b) => a + b, 0) / 5;
-      $('avgRes').textContent = avg.toFixed(1) + ' ms';
-    } else $('avgRes').textContent = 'Test ' + results.length + '/5';
-  }
-  $('hist').innerHTML = results.slice().reverse().map((r, i) => '<li>#' + (results.length - i) + ': ' + (r / 1000).toFixed(3) + ' s' + (i < 5 ? ' (w średniej 5)' : '') + '</li>').join('');
-}
+
 if (startBtn()) startBtn().onclick = arm;
 $('reset').onclick = () => {
-  results = []; renderHist(); $('time').innerHTML = fmt(0); base = null;
+  results = [];
+  base = null;
+  lockedBase = null;
+  renderHist();
+  $('time').innerHTML = fmt(0);
   setState(autoActive ? 'armed' : 'idle', autoActive ? 'Zresetowano: czekam na dźwięk…' : 'Gotowy');
 };
 </script>
-  </body>
-
+</body>
+</html>
