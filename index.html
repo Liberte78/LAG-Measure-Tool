@@ -124,8 +124,8 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
   </div>
 </div>
 </main>
-<script>
- window.onerror = (m, u, l) => {
+  <script>
+window.onerror = (m, u, l) => {
   const e = document.getElementById('err');
   if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
 };
@@ -146,12 +146,11 @@ function setState(m, txt) {
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
 
-// Higher slider value = higher sensitivity = lower trigger threshold
 function thr() {
-  const sSens = +$('sthr').value; // 1..100
-  const fSens = +$('fthr').value; // 1..100
-  const sThresh = ((101 - sSens) / 100) * 0.5;          // 0.005 .. 0.50
-  const fThresh = Math.max(3, Math.round(103 - fSens)); // 3 .. 102
+  const sSens = +$('sthr').value;
+  const fSens = +$('fthr').value;
+  const sThresh = ((101 - sSens) / 100) * 0.5;
+  const fThresh = Math.max(3, Math.round(103 - fSens));
   return { s: sThresh, f: fThresh, sSens, fSens };
 }
 
@@ -178,9 +177,7 @@ async function applyExposure() {
 
   const targetFps = prefer120 ? (caps.frameRate?.max ? Math.min(240, caps.frameRate.max) : 120) : 60;
   try {
-    await vtrack.applyConstraints({
-      frameRate: prefer120 ? { ideal: targetFps, min: 90 } : { ideal: targetFps }
-    });
+    await vtrack.applyConstraints({ frameRate: prefer120 ? { ideal: targetFps, min: 90 } : { ideal: targetFps } });
   } catch (e) {
     try { await vtrack.applyConstraints({ frameRate: { ideal: targetFps } }); } catch (e2) {}
   }
@@ -192,14 +189,12 @@ async function applyExposure() {
 
   const okManual = caps.exposureTime && (caps.exposureMode || []).includes('manual');
   if (!okManual) {
-    expCaps = null;
-    $('exprow').style.display = 'none';
+    expCaps = null; $('exprow').style.display = 'none';
     if (caps.exposureCompensation) advLocks.exposureCompensation = caps.exposureCompensation.min;
     try { if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] }); } catch (e) {}
     const st = vtrack.getSettings ? vtrack.getSettings() : {};
     info.textContent = 'Manual shutter not supported by browser/camera (forced max FPS'
-      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '')
-      + ' and low exposure for dark rooms).';
+      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '') + ' and low exposure for dark rooms).';
     return;
   }
 
@@ -209,8 +204,7 @@ async function applyExposure() {
   if (!expCaps) {
     sl.min = minMs; sl.max = maxMs; sl.step = 0.5;
     if (num) { num.min = minMs; num.max = maxMs; num.step = 0.5; }
-    const v0 = Math.min(maxMs, Math.max(minMs, 8));
-    sl.value = v0; if (num) num.value = v0;
+    const v0 = Math.min(maxMs, Math.max(minMs, 8)); sl.value = v0; if (num) num.value = v0;
   }
   expCaps = et;
 
@@ -234,9 +228,7 @@ async function applyExposure() {
       + (st.exposureTime != null ? ' Shutter: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
       + (st.iso != null ? ' ISO: ' + Math.round(st.iso) + '.' : '')
       + (st.frameRate ? ' Reported: ' + Math.round(st.frameRate) + ' fps.' : '');
-  } catch (e) {
-    info.textContent = 'Exposure error: ' + (e.name || e.message);
-  }
+  } catch (e) { info.textContent = 'Exposure error: ' + (e.name || e.message); }
 }
 
 $('expmode').addEventListener('input', applyExposure);
@@ -245,7 +237,6 @@ if ($('expNum')) {
   $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
   $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
 }
-
 function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices API (check HTTPS)'));
   return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Permission timeout (10s)')), 10000))]);
@@ -260,11 +251,8 @@ async function startCameraStream() {
   } catch (e) {
     vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
   }
-  video.srcObject = vs;
-  await video.play();
-  vtrack = vs.getVideoTracks()[0];
-  camOk = true;
-  expCaps = null;
+  video.srcObject = vs; await video.play();
+  vtrack = vs.getVideoTracks()[0]; camOk = true; expCaps = null;
   await applyExposure();
 }
 
@@ -275,11 +263,7 @@ $('fps120Btn').onclick = async () => {
   b.textContent = prefer120 ? '120 FPS mode: ON (tap to disable)' : 'Try 120 FPS mode';
   if (camOk) {
     $('fpsInfo').textContent = 'Switching camera frame rate…';
-    try {
-      await startCameraStream();
-    } catch (e) {
-      $('fpsInfo').textContent = '120 FPS switch failed: ' + (e.message || e.name);
-    }
+    try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = '120 FPS switch failed: ' + (e.message || e.name); }
   } else {
     $('fpsInfo').textContent = prefer120 ? '120 FPS will be requested on start.' : 'Standard frame rate mode.';
   }
@@ -288,11 +272,8 @@ $('fps120Btn').onclick = async () => {
 async function arm() {
   const b = $('autoBtn');
   if (autoActive) {
-    autoActive = false;
-    b.textContent = 'Start auto test';
-    b.classList.add('p');
-    setState('idle', 'Test stopped');
-    return;
+    autoActive = false; b.textContent = 'Start auto test'; b.classList.add('p');
+    setState('idle', 'Test stopped'); return;
   }
   lastErr = ''; $('err').style.display = 'none';
   setState('idle', 'Starting microphone and camera…');
@@ -307,34 +288,25 @@ async function arm() {
     } catch (e) { an = null; lastErr = 'MIC: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
   if (!camOk) {
-    try {
-      await startCameraStream();
-    } catch (e) { camOk = false; lastErr += ' | CAM: ' + (e.name || '') + ' ' + (e.message || ''); }
+    try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' | CAM: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
   if (!an || !camOk) {
-    $('err').style.display = 'block';
-    $('err').textContent = 'Diagnostics: ' + (lastErr.trim() || 'access denied');
-    setState('idle', 'Failed to start');
-    return;
+    $('err').style.display = 'block'; $('err').textContent = 'Diagnostics: ' + (lastErr.trim() || 'access denied');
+    setState('idle', 'Failed to start'); return;
   }
 
-  autoActive = true;
-  b.textContent = 'Stop test';
-  b.classList.remove('p');
+  autoActive = true; b.textContent = 'Stop test'; b.classList.remove('p');
   base = null; lockedBase = null; $('time').innerHTML = fmt(0);
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
     rvfcOn = true;
-    const cb = (now, meta) => {
+    const cb = (now) => {
       if (lastFrameTs > 0 && now > lastFrameTs) {
         const instFps = 1000 / (now - lastFrameTs);
         measuredFps = measuredFps ? measuredFps * 0.9 + instFps * 0.1 : instFps;
-        $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps'
-          + (measuredFps >= 90 ? ' (High-FPS active!)' : '');
+        $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps' + (measuredFps >= 90 ? ' (High-FPS active!)' : '');
       }
-      lastFrameTs = now;
-      camStep();
-      video.requestVideoFrameCallback(cb);
+      lastFrameTs = now; camStep(); video.requestVideoFrameCallback(cb);
     };
     video.requestVideoFrameCallback(cb);
   }
@@ -344,7 +316,6 @@ async function arm() {
 function camStep() {
   if (!camOk || video.readyState < 2) return;
   const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-  // Center 50% of the frame averaged into one solid color
   c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 32, 24);
   const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
   let sr = 0, sg = 0, sb = 0;
@@ -354,4 +325,80 @@ function camStep() {
   const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
   $('fl').style.width = (lum / 255 * 100) + '%';
 
+  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
+  const jump = refBase === null ? 0 : lum - refBase;
+
+  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
+  if (mode === 'armed' || mode === 'idle') base = base === null ? lum : base * 0.85 + lum * 0.15;
+
+  pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
+  pc.fillRect(0, 0, 160, 120);
+}
+
+function loop() {
+  const t = thr(), now = performance.now();
+  let pk = 0;
+  if (an) { an.getFloatTimeDomainData(buf); for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; } }
+  $('sl').style.width = Math.min(100, pk / 0.5 * 100) + '%';
+  if (!rvfcOn) camStep();
+
+  if (autoActive) {
+    if (mode === 'cooldown' && now >= cooldownUntil) setState('armed', 'Listening for sound…');
+    else if (mode === 'armed' && pk >= t.s) start(now);
+    else if (mode === 'running') {
+      const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
+      if (elapsed > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 200; setState('cooldown', 'No flash (>400 ms) — resetting…'); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function start(now) { t0 = now || performance.now(); lockedBase = base; setState('running', 'Sound detected. Waiting for flash…'); }
+
+function finish(now) {
+  const dt = (now || performance.now()) - t0;
+  $('time').innerHTML = fmt(dt);
+  cooldownUntil = performance.now() + COOLDOWN_MS;
+  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
+    setState('done', 'Measured: ' + dt.toFixed(1) + ' ms');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    results.push(dt); renderHist();
+  } else {
+    setState('cooldown', 'Rejected (' + dt.toFixed(1) + ' ms outside 5–300 ms)');
+  }
+  mode = 'cooldown';
+}
+
+function renderHist() {
+  $('empty').style.display = results.length ? 'none' : 'block';
+  if (!results.length) {
+    $('lastRes').textContent = '—'; $('avgLabel').textContent = 'Average (5 fastest)'; $('avgRes').textContent = '—';
+    $('hist').innerHTML = ''; return;
+  }
+  const last = results[results.length - 1];
+  $('lastRes').textContent = last.toFixed(1) + ' ms';
+  const bucket = Math.floor(results.length / 5) * 5;
+  $('avgLabel').textContent = 'Average (' + (bucket || 5) + ' fastest)';
+  if (bucket >= 5) {
+    const bestN = results.slice().sort((a, b) => a - b).slice(0, bucket);
+    $('avgRes').textContent = (bestN.reduce((sum, v) => sum + v, 0) / bucket).toFixed(1) + ' ms';
+  } else {
+    $('avgRes').textContent = 'Test ' + results.length + '/5';
+  }
+  const cutoff = bucket >= 5 ? results.slice().sort((a, b) => a - b)[bucket - 1] : Infinity;
+  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
+    const num = results.length - i;
+    const tag = (bucket >= 5 && r <= cutoff) ? ' ★' : '';
+    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms (' + (r / 1000).toFixed(3) + ' s)' + tag + '</li>';
+  }).join('');
+}
+
+$('autoBtn').onclick = arm;
+$('reset').onclick = () => {
+  results = []; base = null; lockedBase = null; renderHist(); $('time').innerHTML = fmt(0);
+  setState(autoActive ? 'armed' : 'idle', autoActive ? 'History reset: listening for sound…' : 'Ready');
+};
+</script>
+</body>
+</html>
 
