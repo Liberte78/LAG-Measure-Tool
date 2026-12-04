@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Stoper dźwięk → błysk</title>
+<title>Sound → Flash Lag Stopwatch</title>
 <style>
 :root{--bg:#f6f5f1;--fg:#1c1c1a;--mut:#6b6a64;--card:#fff;--bd:#dcdad2;--ac:#d9480f;--ok:#2b8a3e;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -20,6 +20,7 @@ p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
 #time small{font-size:.35em;color:var(--mut);font-weight:400}
 #state{text-align:center;color:var(--mut);min-height:1.4em}
 #state.run{color:var(--ac)}#state.done{color:var(--ok)}
+#err{display:none;text-align:center;color:#e03131;background:rgba(224,49,49,.1);padding:10px;border-radius:8px;margin-top:10px;font-size:13px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stat{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:var(--bg)}
 .stat span{display:block;font-size:12px;color:var(--mut)}
@@ -28,6 +29,7 @@ p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
 button,select{flex:1;min-width:120px;min-height:48px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
 button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button.active120{background:var(--ok);border-color:var(--ok);color:#fff}
 select{width:100%;margin-top:4px}
 label{display:block;font-size:14px;margin:14px 0 4px}
 input[type=range]{width:100%;flex:1}
@@ -37,137 +39,134 @@ input[type=number]{width:84px;min-height:40px;padding:6px 10px;border-radius:8px
 .meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
 .pvw{position:relative;width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#000;margin-top:10px}
 #pv{width:100%;height:100%;display:block}
-#box{position:absolute;border:2px solid #ff8c4a;box-shadow:0 0 0 1px #000;pointer-events:none}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mut);margin:6px 0 0}
 </style>
 </head>
- 
 <body>
 <main>
-<h1>Stoper: dźwięk → błysk</h1>
-<p class="sub">Test automatyczny: dźwięk uruchamia, błysk zatrzymuje (zakres: 5–300 ms, reset po 400 ms).</p>
+<h1>Stopwatch: Sound → Flash</h1>
+<p class="sub">Auto test: loud sound starts, bright flash stops (valid range: 5–300 ms, reset after 400 ms).</p>
 
 <div class="card">
   <div id="time">0.000<small> s</small></div>
-  <div id="state">Gotowy</div>
-  <p class="note" id="err" style="display:none;text-align:center">Przeglądarka zablokowała dostęp. Otwórz stronę z własnego adresu HTTPS (nie w osadzonym oknie).</p>
+  <div id="state">Ready</div>
+  <div id="err"></div>
 
   <div class="stats">
     <div class="stat">
-      <span>Ostatni wynik</span>
+      <span>Last result</span>
       <strong id="lastRes">—</strong>
     </div>
-      <div class="stat">
-      <span id="avgLabel">Średnia (5 najkrótszych)</span>
+    <div class="stat">
+      <span id="avgLabel">Average (5 fastest)</span>
       <strong id="avgRes">—</strong>
     </div>
   </div>
 
   <div class="row">
-    <button class="p" id="arm">Start testu automatycznego</button>
-    <button id="reset">Reset</button>
+    <button type="button" class="p" id="autoBtn">Start auto test</button>
+    <button type="button" id="reset">Reset</button>
   </div>
 </div>
 
 <div class="card">
-  <strong>Podgląd i obszar pomiaru</strong>
-  <div class="pvw"><canvas id="pv" width="160" height="120"></canvas><div id="box"></div></div>
+  <strong>Camera Sensor (Averaged Color)</strong>
+  <div class="pvw"><canvas id="pv" width="160" height="120"></canvas></div>
   <video id="vid" playsinline muted></video>
-  <label for="pvmode">Co pokazywać z kamery</label>
-  <select id="pvmode">
-    <option value="blur">Rozmyty obraz (silne uśrednienie)</option>
-    <option value="roi">Tylko środek (rozmyty)</option>
-    <option value="avg">Jeden uśredniony kolor</option>
-    <option value="off">Ukryty</option>
-  </select>
-  <label for="roi">Obszar pomiaru w środku kadru: <span id="roiv"></span></label>
-  <input type="range" id="roi" min="5" max="100" value="30">
-  <p class="note">Błysk jest wykrywany tylko w ramce pomarańczowej, więc resztę kadru możesz ignorować.</p>
+  <div class="row">
+    <button type="button" id="fps120Btn">Try 120 FPS mode</button>
+  </div>
+  <p class="note" id="fpsInfo">Live camera rate will appear after starting.</p>
 </div>
 
 <div class="card">
-  <strong>Czas naświetlania kamery</strong>
-  <label for="expmode">Tryb</label>
+  <strong>Camera Shutter Speed</strong>
+  <label for="expmode">Mode</label>
   <select id="expmode">
-    <option value="min">Najkrótszy możliwy</option>
-    <option value="manual">Własny (max 40 ms)</option>
-    <option value="auto">Automatyczny</option>
+    <option value="min">Shortest possible</option>
+    <option value="manual">Manual (max 40 ms)</option>
+    <option value="auto">Automatic</option>
   </select>
   <div id="exprow" style="display:none">
-    <label for="exp">Własny czas (ms, max 40): <span id="expv"></span></label>
+    <label for="exp">Manual shutter (ms, max 40): <span id="expv"></span></label>
     <div class="row" style="margin-top:4px">
       <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
       <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
     </div>
   </div>
-  <p class="note" id="expinfo">Ustawię po uruchomieniu kamery.</p>
+  <p class="note" id="expinfo">Will configure after camera starts.</p>
 </div>
 
 <div class="card">
-  <label style="margin-top:0">Dźwięk: poziom i próg</label>
+  <label style="margin-top:0">Mic sensitivity: <span id="sv"></span></label>
   <div class="meter"><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="20">
-  <label>Błysk: jasność i próg skoku <span id="fv"></span></label>
+  <input type="range" id="sthr" min="1" max="100" value="80">
+
+  <label>Flash sensitivity: <span id="fv"></span></label>
   <div class="meter"><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="3" max="100" value="25">
+  <input type="range" id="fthr" min="1" max="100" value="78">
 </div>
 
 <div class="card">
-  <strong>Pomiary (5–300 ms)</strong>
+  <strong>Measurements (5–300 ms)</strong>
   <ol id="hist"></ol>
-  <p class="note" id="empty">Brak pomiarów.</p>
-  <p class="note">Dokładność ogranicza klatkaż kamery i opóźnienie mikrofonu. Wynik to czas od wykrycia dźwięku do wykrycia błysku.</p>
+  <p class="note" id="empty">No measurements yet.</p>
+  <p class="note">Accuracy is limited by camera frame rate and microphone latency. Result is the time from sound detection to flash detection.</p>
 </div>
- <div class="card">
-  <strong>Generator błysku (PC / PS5)</strong>
-  <p class="note">Otwórz na urządzeniu ktore mierzysz. Błyska na 100 ms po kliknięciu myszką, Spacją lub przyciskiem pada.</p>
+
+<div class="card">
+  <strong>Flash Generator (PC / PS5)</strong>
+  <p class="note">Open on the display you are testing. Flashes white for 100 ms on mouse click, Spacebar, or controller button.</p>
   <div class="row">
-    <a href="test/" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-weight:600">Otwórz generator błysku →</a>
+    <a href="test/" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-weight:600">Open flash generator →</a>
   </div>
 </div>
 </main>
-   <script>
-window.onerror = (m, u, l) => {
+<script>
+ window.onerror = (m, u, l) => {
   const e = document.getElementById('err');
-  if (e) { e.style.display = 'block'; e.textContent = 'Błąd JS (linia ' + l + '): ' + m; }
+  if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
 };
 const $ = id => document.getElementById(id);
-const startBtn = () => $('autoBtn') || $('arm');
 const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
 const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
-const tn = document.createElement('canvas'); tn.width = 8; tn.height = 6; const tc = tn.getContext('2d');
 const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 250;
 
 let ctx = null, an = null, buf = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, lockedBase = null,
-    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null;
-
+    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
+    prefer120 = false, lastFrameTs = 0, measuredFps = 0;
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
   s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : '';
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
-function thr() { return { s: $('sthr').value / 100 * 0.5, f: +$('fthr').value }; }
-function roi() {
-  const r = $('roi').value / 100, vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-  return { r, sw: vw * r, sh: vh * r, sx: vw * (1 - r) / 2, sy: vh * (1 - r) / 2 };
+
+// Higher slider value = higher sensitivity = lower trigger threshold
+function thr() {
+  const sSens = +$('sthr').value; // 1..100
+  const fSens = +$('fthr').value; // 1..100
+  const sThresh = ((101 - sSens) / 100) * 0.5;          // 0.005 .. 0.50
+  const fThresh = Math.max(3, Math.round(103 - fSens)); // 3 .. 102
+  return { s: sThresh, f: fThresh, sSens, fSens };
 }
+
 function updUI() {
-  const t = thr(), r = $('roi').value;
-  $('st').style.left = (t.s / 0.5 * 100) + '%'; $('ft').style.left = t.f + '%';
-  $('fv').textContent = '(skok ≥ ' + t.f + '/255)'; $('roiv').textContent = r + '% kadru';
-  const b = $('box').style, o = (100 - r) / 2; b.left = o + '%'; b.top = o + '%'; b.width = r + '%'; b.height = r + '%';
-  $('pv').style.filter = $('pvmode').value === 'avg' ? 'none' : 'blur(5px)';
-  $('pv').style.display = $('pvmode').value === 'off' ? 'none' : 'block';
+  const t = thr();
+  $('st').style.left = (t.s / 0.5 * 100) + '%';
+  $('ft').style.left = Math.min(100, t.f) + '%';
+  $('sv').textContent = t.sSens + '% (trigger ≥ ' + Math.round(t.s / 0.5 * 100) + '%)';
+  $('fv').textContent = t.fSens + '% (jump ≥ ' + t.f + '/255)';
 }
-['sthr', 'fthr', 'roi', 'pvmode'].forEach(id => $(id).addEventListener('input', updUI));
+['sthr', 'fthr'].forEach(id => $(id).addEventListener('input', updUI));
 updUI();
 
 function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
+
 async function applyExposure() {
   const info = $('expinfo'), m = $('expmode').value;
   $('exprow').style.display = m === 'manual' ? 'block' : 'none';
@@ -177,13 +176,15 @@ async function applyExposure() {
   let caps = {};
   try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
 
-  // 1. Zawsze wymuszamy najwyższy możliwy klatkaż (żeby w ciemnym pokoju nie spadł do 15-24 fps)
-  const maxFps = caps.frameRate?.max ? Math.min(120, caps.frameRate.max) : 60;
+  const targetFps = prefer120 ? (caps.frameRate?.max ? Math.min(240, caps.frameRate.max) : 120) : 60;
   try {
-    await vtrack.applyConstraints({ frameRate: { ideal: maxFps, min: Math.min(60, maxFps) } });
-  } catch (e) {}
+    await vtrack.applyConstraints({
+      frameRate: prefer120 ? { ideal: targetFps, min: 90 } : { ideal: targetFps }
+    });
+  } catch (e) {
+    try { await vtrack.applyConstraints({ frameRate: { ideal: targetFps } }); } catch (e2) {}
+  }
 
-  // 2. Blokujemy ciągły autofokus i balans bieli, żeby kamera nie "pływała" w ciemności
   const advLocks = {};
   if ((caps.focusMode || []).includes('manual')) advLocks.focusMode = 'manual';
   else if ((caps.focusMode || []).includes('single-shot')) advLocks.focusMode = 'single-shot';
@@ -193,17 +194,12 @@ async function applyExposure() {
   if (!okManual) {
     expCaps = null;
     $('exprow').style.display = 'none';
-    // Fallback (np. iOS/Safari): obniżamy kompensację ekspozycji na minimum -> wymusza szybki czas i wysoki FPS
-    if (caps.exposureCompensation) {
-      advLocks.exposureCompensation = caps.exposureCompensation.min;
-    }
-    try {
-      if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] });
-    } catch (e) {}
+    if (caps.exposureCompensation) advLocks.exposureCompensation = caps.exposureCompensation.min;
+    try { if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] }); } catch (e) {}
     const st = vtrack.getSettings ? vtrack.getSettings() : {};
-    info.textContent = 'Brak ręcznej migawki (wymuszono max FPS'
+    info.textContent = 'Manual shutter not supported by browser/camera (forced max FPS'
       + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '')
-      + ' oraz niską ekspozycję pod ciemny pokój).';
+      + ' and low exposure for dark rooms).';
     return;
   }
 
@@ -227,7 +223,6 @@ async function applyExposure() {
     ? { exposureMode: 'continuous' }
     : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
 
-  // 3. W trybie ręcznym/najkrótszym podbijamy ISO w ciemnym pokoju, żeby błysk był wyraźny bez wydłużania czasu
   if (m !== 'auto' && caps.iso) {
     expConstraint.iso = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * 0.85);
   }
@@ -235,67 +230,122 @@ async function applyExposure() {
   try {
     await vtrack.applyConstraints({ advanced: [Object.assign(advLocks, expConstraint)] });
     const st = vtrack.getSettings();
-    info.textContent = 'Zakres: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
-      + (st.exposureTime != null ? ' Czas: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
+    info.textContent = 'Range: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
+      + (st.exposureTime != null ? ' Shutter: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
       + (st.iso != null ? ' ISO: ' + Math.round(st.iso) + '.' : '')
-      + (st.frameRate ? ' FPS: ' + Math.round(st.frameRate) + '.' : '');
+      + (st.frameRate ? ' Reported: ' + Math.round(st.frameRate) + ' fps.' : '');
   } catch (e) {
-    info.textContent = 'Błąd ekspozycji: ' + (e.name || e.message);
+    info.textContent = 'Exposure error: ' + (e.name || e.message);
   }
 }
-    
-    $('expmode').addEventListener('input', applyExposure);
+
+$('expmode').addEventListener('input', applyExposure);
 $('exp').addEventListener('input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
 if ($('expNum')) {
   $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
   $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
 }
 
-    
-  function gum(c) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('Brak API (sprawdź HTTPS)'));
-  return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout 10s')), 10000))]);
+function gum(c) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices API (check HTTPS)'));
+  return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Permission timeout (10s)')), 10000))]);
 }
+
+async function startCameraStream() {
+  if (vtrack) { try { vtrack.stop(); } catch (e) {} vtrack = null; }
+  const reqFps = prefer120 ? { ideal: 120, min: 90 } : { ideal: 120 };
+  let vs;
+  try {
+    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: reqFps, width: { ideal: 640 }, height: { ideal: 480 } } });
+  } catch (e) {
+    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
+  }
+  video.srcObject = vs;
+  await video.play();
+  vtrack = vs.getVideoTracks()[0];
+  camOk = true;
+  expCaps = null;
+  await applyExposure();
+}
+
+$('fps120Btn').onclick = async () => {
+  prefer120 = !prefer120;
+  const b = $('fps120Btn');
+  b.classList.toggle('active120', prefer120);
+  b.textContent = prefer120 ? '120 FPS mode: ON (tap to disable)' : 'Try 120 FPS mode';
+  if (camOk) {
+    $('fpsInfo').textContent = 'Switching camera frame rate…';
+    try {
+      await startCameraStream();
+    } catch (e) {
+      $('fpsInfo').textContent = '120 FPS switch failed: ' + (e.message || e.name);
+    }
+  } else {
+    $('fpsInfo').textContent = prefer120 ? '120 FPS will be requested on start.' : 'Standard frame rate mode.';
+  }
+};
+
 async function arm() {
-  const b = startBtn();
+  const b = $('autoBtn');
   if (autoActive) {
-    autoActive = false; if (b) { b.textContent = 'Start testu automatycznego'; b.classList.add('p'); }
-    setState('idle', 'Test zatrzymany'); return;
+    autoActive = false;
+    b.textContent = 'Start auto test';
+    b.classList.add('p');
+    setState('idle', 'Test stopped');
+    return;
   }
   lastErr = ''; $('err').style.display = 'none';
-  setState('idle', 'Uruchamiam mikrofon i kamerę…');
+  setState('idle', 'Starting microphone and camera…');
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   try { ctx.resume(); } catch (e) {}
+
   if (!an) {
     try {
       const as = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       const src = ctx.createMediaStreamSource(as); an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
       buf = new Float32Array(an.fftSize);
-    } catch (e) { an = null; lastErr = 'MIK: ' + (e.name || '') + ' ' + (e.message || ''); }
+    } catch (e) { an = null; lastErr = 'MIC: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
   if (!camOk) {
     try {
-      const vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
-      video.srcObject = vs; await video.play(); vtrack = vs.getVideoTracks()[0]; camOk = true;
-      await applyExposure();
-    } catch (e) { camOk = false; lastErr += ' | KAM: ' + (e.name || '') + ' ' + (e.message || ''); }
+      await startCameraStream();
+    } catch (e) { camOk = false; lastErr += ' | CAM: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
   if (!an || !camOk) {
-    $('err').style.display = 'block'; $('err').textContent = 'Diagnostyka: ' + (lastErr.trim() || 'brak dostępu');
-    setState('idle', 'Nie uruchomiono'); return;
+    $('err').style.display = 'block';
+    $('err').textContent = 'Diagnostics: ' + (lastErr.trim() || 'access denied');
+    setState('idle', 'Failed to start');
+    return;
   }
-  autoActive = true; if (b) { b.textContent = 'Zatrzymaj test'; b.classList.remove('p'); }
-  base = null; $('time').innerHTML = fmt(0);
+
+  autoActive = true;
+  b.textContent = 'Stop test';
+  b.classList.remove('p');
+  base = null; lockedBase = null; $('time').innerHTML = fmt(0);
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
-    rvfcOn = true; const cb = () => { camStep(); video.requestVideoFrameCallback(cb); }; video.requestVideoFrameCallback(cb);
+    rvfcOn = true;
+    const cb = (now, meta) => {
+      if (lastFrameTs > 0 && now > lastFrameTs) {
+        const instFps = 1000 / (now - lastFrameTs);
+        measuredFps = measuredFps ? measuredFps * 0.9 + instFps * 0.1 : instFps;
+        $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps'
+          + (measuredFps >= 90 ? ' (High-FPS active!)' : '');
+      }
+      lastFrameTs = now;
+      camStep();
+      video.requestVideoFrameCallback(cb);
+    };
+    video.requestVideoFrameCallback(cb);
   }
-  setState('armed', 'Test aktywny: czekam na dźwięk…');
+  setState('armed', 'Armed: listening for sound…');
 }
+
 function camStep() {
   if (!camOk || video.readyState < 2) return;
-  const R = roi(), m = $('pvmode').value;
-  c2.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 32, 24);
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  // Center 50% of the frame averaged into one solid color
+  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 32, 24);
   const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
   let sr = 0, sg = 0, sb = 0;
   for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
@@ -304,112 +354,4 @@ function camStep() {
   const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
   $('fl').style.width = (lum / 255 * 100) + '%';
 
-  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
-  const jump = refBase === null ? 0 : lum - refBase;
 
-  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
-
-  if (mode === 'armed' || mode === 'idle') {
-    base = base === null ? lum : base * 0.85 + lum * 0.15;
-  }
-
-  if (m === 'off') return;
-  pc.imageSmoothingEnabled = true;
-  if (m === 'blur') { tc.drawImage(video, 0, 0, 8, 6); pc.drawImage(tn, 0, 0, 160, 120); }
-  else if (m === 'roi') {
-    pc.fillStyle = '#000'; pc.fillRect(0, 0, 160, 120);
-    tc.drawImage(video, R.sx, R.sy, R.sw, R.sh, 0, 0, 8, 6);
-    pc.drawImage(tn, 160 * (1 - R.r) / 2, 120 * (1 - R.r) / 2, 160 * R.r, 120 * R.r);
-  } else {
-    pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
-    pc.fillRect(0, 0, 160, 120);
-  }
-}
-
-function loop() {
-  const t = thr(), now = performance.now();
-  let pk = 0;
-  if (an) { an.getFloatTimeDomainData(buf); for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; } }
-  $('sl').style.width = Math.min(100, pk / 0.5 * 100) + '%';
-  if (!rvfcOn) camStep();
-  if (autoActive) {
-    if (mode === 'cooldown' && now >= cooldownUntil) setState('armed', 'Czekam na dźwięk…');
-    else if (mode === 'armed' && pk >= t.s) start(now);
-    else if (mode === 'running') {
-      const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
-      if (elapsed > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 200; setState('cooldown', 'Brak błysku (>400 ms) — reset…'); }
-    }
-  }
-  requestAnimationFrame(loop);
-}
-
-function start(now) {
-  t0 = now || performance.now();
-  lockedBase = base;
-  setState('running', 'Dźwięk wykryty. Czekam na błysk…');
-}
-
-function finish(now) {
-  const dt = (now || performance.now()) - t0;
-  $('time').innerHTML = fmt(dt);
-  cooldownUntil = performance.now() + COOLDOWN_MS;
-  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    setState('done', 'Zmierzono: ' + dt.toFixed(1) + ' ms');
-    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    results.push(dt);
-    renderHist();
-  } else {
-    setState('cooldown', 'Odrzucono (' + dt.toFixed(1) + ' ms poza 5–300 ms)');
-  }
-  mode = 'cooldown';
-}
-
-function renderHist() {
-  $('empty').style.display = results.length ? 'none' : 'block';
-  if (!results.length) {
-    if ($('lastRes')) $('lastRes').textContent = '—';
-    if ($('avgLabel')) $('avgLabel').textContent = 'Średnia (5 najkrótszych)';
-    if ($('avgRes')) $('avgRes').textContent = '—';
-    $('hist').innerHTML = '';
-    return;
-  }
-
-  const last = results[results.length - 1];
-  if ($('lastRes')) $('lastRes').textContent = last.toFixed(1) + ' ms';
-
-  const bucket = Math.floor(results.length / 5) * 5;
-  if ($('avgLabel')) {
-    $('avgLabel').textContent = 'Średnia (' + (bucket || 5) + ' najkrótszych)';
-  }
-
-  if ($('avgRes')) {
-    if (bucket >= 5) {
-      const bestN = results.slice().sort((a, b) => a - b).slice(0, bucket);
-      const avg = bestN.reduce((sum, v) => sum + v, 0) / bucket;
-      $('avgRes').textContent = avg.toFixed(1) + ' ms';
-    } else {
-      $('avgRes').textContent = 'Test ' + results.length + '/5';
-    }
-  }
-
-  const cutoff = bucket >= 5 ? results.slice().sort((a, b) => a - b)[bucket - 1] : Infinity;
-
-  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
-    const num = results.length - i;
-    const tag = (bucket >= 5 && r <= cutoff) ? ' ★' : '';
-    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms (' + (r / 1000).toFixed(3) + ' s)' + tag + '</li>';
-  }).join('');
-}
-
-if (startBtn()) startBtn().onclick = arm;
-$('reset').onclick = () => {
-  results = [];
-  base = null;
-  lockedBase = null;
-  renderHist();
-  $('time').innerHTML = fmt(0);
-  setState(autoActive ? 'armed' : 'idle', autoActive ? 'Zresetowano: czekam na dźwięk…' : 'Gotowy');
-};
-</script>
-</body>
-</html>
