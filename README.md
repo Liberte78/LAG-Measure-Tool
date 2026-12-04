@@ -7,10 +7,9 @@ A lightweight, browser-based input lag measurement tool that turns your smartpho
 ## 🔗 Live Links
 
 * **Main Measurement App (run on your smartphone):**  
-  👉 [https://github.io](https://github.io)
+  👉 [https://liberte78.github.io/LAG-Measure-Tool/]
 * **Display Flash Generator (run on the PC / PS5 / TV you are testing):**  
-  👉 [https://github.io](https://github.io)
-
+  👉 [https://liberte78.github.io/LAG-Measure-Tool/test/]
 ---
 
 ## ⚙️ How It Works
