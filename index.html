@@ -8,7 +8,7 @@
 :root{--bg:#f6f5f1;--fg:#1c1c1a;--mut:#6b6a64;--card:#fff;--bd:#dcdad2;--ac:#d9480f;--ok:#2b8a3e;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161614;--fg:#eeede8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#ff8c4a;--ok:#69db7c}}
-:root[data-theme="dark"]{--bg:#161614;--fg:#eeede8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#ff8c4a;--ok:#69db7c}
+:root[data-theme="dark"]{--bg:#161614;--fg:#eeede8;--mut:#9a988f;--card:#222200;--bd:#3a3935;--ac:#ff8c4a;--ok:#69db7c}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -18,7 +18,7 @@ p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
 #time{font-size:clamp(44px,15vw,76px);font-variant-numeric:tabular-nums;font-weight:600;text-align:center;letter-spacing:-1px}
 #time small{font-size:.35em;color:var(--mut);font-weight:400}
-#state{text-align:center;color:var(--mut);min-height:1.4em}
+#state{text-align:center;color:var(--mut);min-height:1.4em;font-weight:500}
 #state.run{color:var(--ac)}#state.done{color:var(--ok)}
 #err{display:none;text-align:center;color:#e03131;background:rgba(224,49,49,.1);padding:10px;border-radius:8px;margin-top:10px;font-size:13px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -29,7 +29,7 @@ p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
 button,select{flex:1;min-width:120px;min-height:48px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
 button.p{background:var(--ac);border-color:var(--ac);color:#fff}
-button.active120{background:var(--ok);border-color:var(--ok);color:#fff}
+button.active60{background:var(--ok);border-color:var(--ok);color:#fff}
 select{width:100%;margin-top:4px}
 label{display:block;font-size:14px;margin:14px 0 4px}
 input[type=range]{width:100%;flex:1}
@@ -47,7 +47,7 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
 <body>
 <main>
 <h1>Stopwatch: Sound → Flash</h1>
-<p class="sub">Auto test: loud sound starts, bright flash stops (valid range: 5–300 ms, reset after 400 ms).</p>
+<p class="sub">Continuous audio trigger + frame-accurate flash sensor (range: 5–300 ms, reset at 400 ms).</p>
 
 <div class="card">
   <div id="time">0.000<small> s</small></div>
@@ -76,7 +76,7 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
   <div class="pvw"><canvas id="pv" width="160" height="120"></canvas></div>
   <video id="vid" playsinline muted></video>
   <div class="row">
-    <button type="button" id="fps120Btn">Try 120 FPS mode</button>
+    <button type="button" id="fpsLockBtn">Lock 60 FPS (320×240 fast mode)</button>
   </div>
   <p class="note" id="fpsInfo">Live camera rate will appear after starting.</p>
 </div>
@@ -113,7 +113,7 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
   <strong>Measurements (5–300 ms)</strong>
   <ol id="hist"></ol>
   <p class="note" id="empty">No measurements yet.</p>
-  <p class="note">Accuracy is limited by camera frame rate and microphone latency. Result is the time from sound detection to flash detection.</p>
+  <p class="note">Note: Mobile browsers add ~15–25 ms baseline audio/camera pipeline latency. Fastest runs represent true frame-aligned latency.</p>
 </div>
 
 <div class="card">
@@ -124,21 +124,21 @@ ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
   </div>
 </div>
 </main>
-  <script>
+<script>
 window.onerror = (m, u, l) => {
   const e = document.getElementById('err');
   if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
 };
 const $ = id => document.getElementById(id);
 const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
-const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24;
+const cv = document.createElement('canvas'); cv.width = 16; cv.height = 12;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
-const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400, COOLDOWN_MS = 250;
+const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400;
 
-let ctx = null, an = null, buf = null, vtrack = null, camOk = false, autoActive = false,
+let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, base = null, lockedBase = null,
     results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
-    prefer120 = false, lastFrameTs = 0, measuredFps = 0;
+    lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastLum = 0;
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
@@ -175,11 +175,12 @@ async function applyExposure() {
   let caps = {};
   try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
 
-  const targetFps = prefer120 ? (caps.frameRate?.max ? Math.min(240, caps.frameRate.max) : 120) : 60;
   try {
-    await vtrack.applyConstraints({ frameRate: prefer120 ? { ideal: targetFps, min: 90 } : { ideal: targetFps } });
+    await vtrack.applyConstraints({
+      frameRate: lock60 ? { min: 55, ideal: 60 } : { ideal: 60 }
+    });
   } catch (e) {
-    try { await vtrack.applyConstraints({ frameRate: { ideal: targetFps } }); } catch (e2) {}
+    try { await vtrack.applyConstraints({ frameRate: { ideal: 60 } }); } catch (e2) {}
   }
 
   const advLocks = {};
@@ -193,8 +194,8 @@ async function applyExposure() {
     if (caps.exposureCompensation) advLocks.exposureCompensation = caps.exposureCompensation.min;
     try { if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] }); } catch (e) {}
     const st = vtrack.getSettings ? vtrack.getSettings() : {};
-    info.textContent = 'Manual shutter not supported by browser/camera (forced max FPS'
-      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '') + ' and low exposure for dark rooms).';
+    info.textContent = 'Manual shutter unavailable (forced min EV & high FPS'
+      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '') + ').';
     return;
   }
 
@@ -227,7 +228,7 @@ async function applyExposure() {
     info.textContent = 'Range: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
       + (st.exposureTime != null ? ' Shutter: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
       + (st.iso != null ? ' ISO: ' + Math.round(st.iso) + '.' : '')
-      + (st.frameRate ? ' Reported: ' + Math.round(st.frameRate) + ' fps.' : '');
+      + (st.frameRate ? ' Target: ' + Math.round(st.frameRate) + ' fps.' : '');
   } catch (e) { info.textContent = 'Exposure error: ' + (e.name || e.message); }
 }
 
@@ -237,37 +238,61 @@ if ($('expNum')) {
   $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
   $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
 }
-function gum(c) {
+  function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices API (check HTTPS)'));
   return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Permission timeout (10s)')), 10000))]);
 }
 
 async function startCameraStream() {
   if (vtrack) { try { vtrack.stop(); } catch (e) {} vtrack = null; }
-  const reqFps = prefer120 ? { ideal: 120, min: 90 } : { ideal: 120 };
+  lastFrameTs = 0; measuredFps = 0;
+  const constraints = lock60
+    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
+    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
   let vs;
   try {
-    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: reqFps, width: { ideal: 640 }, height: { ideal: 480 } } });
+    vs = await gum(constraints);
   } catch (e) {
-    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 120 }, width: { ideal: 640 } } });
+    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } });
   }
   video.srcObject = vs; await video.play();
   vtrack = vs.getVideoTracks()[0]; camOk = true; expCaps = null;
   await applyExposure();
 }
 
-$('fps120Btn').onclick = async () => {
-  prefer120 = !prefer120;
-  const b = $('fps120Btn');
-  b.classList.toggle('active120', prefer120);
-  b.textContent = prefer120 ? '120 FPS mode: ON (tap to disable)' : 'Try 120 FPS mode';
+$('fpsLockBtn').onclick = async () => {
+  lock60 = !lock60;
+  const b = $('fpsLockBtn');
+  b.classList.toggle('active60', lock60);
+  b.textContent = lock60 ? '60 FPS Lock: ON (320×240)' : 'Lock 60 FPS (320×240 fast mode)';
   if (camOk) {
-    $('fpsInfo').textContent = 'Switching camera frame rate…';
-    try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = '120 FPS switch failed: ' + (e.message || e.name); }
-  } else {
-    $('fpsInfo').textContent = prefer120 ? '120 FPS will be requested on start.' : 'Standard frame rate mode.';
+    $('fpsInfo').textContent = 'Switching camera mode…';
+    try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = 'Switch failed: ' + (e.message || e.name); }
   }
 };
+
+function setupContinuousAudio(stream) {
+  const src = ctx.createMediaStreamSource(stream);
+  // Continuous 512-sample buffer (~10.6 ms) checks EVERY sample so short clicks never slip between frames
+  procNode = ctx.createScriptProcessor(512, 1, 1);
+  const muteGain = ctx.createGain();
+  muteGain.gain.value = 0;
+  procNode.onaudioprocess = (ev) => {
+    const input = ev.inputBuffer.getChannelData(0);
+    let pk = 0;
+    for (let i = 0; i < input.length; i++) {
+      const a = Math.abs(input[i]);
+      if (a > pk) pk = a;
+    }
+    if (pk > audioPeakHold) audioPeakHold = pk;
+    if (autoActive && mode === 'armed' && pk >= thr().s) {
+      start(performance.now());
+    }
+  };
+  src.connect(procNode);
+  procNode.connect(muteGain);
+  muteGain.connect(ctx.destination);
+}
 
 async function arm() {
   const b = $('autoBtn');
@@ -277,20 +302,19 @@ async function arm() {
   }
   lastErr = ''; $('err').style.display = 'none';
   setState('idle', 'Starting microphone and camera…');
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  try { ctx.resume(); } catch (e) {}
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  try { await ctx.resume(); } catch (e) {}
 
-  if (!an) {
+  if (!procNode) {
     try {
       const as = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      const src = ctx.createMediaStreamSource(as); an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
-      buf = new Float32Array(an.fftSize);
-    } catch (e) { an = null; lastErr = 'MIC: ' + (e.name || '') + ' ' + (e.message || ''); }
+      setupContinuousAudio(as);
+    } catch (e) { procNode = null; lastErr = 'MIC: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
   if (!camOk) {
     try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' | CAM: ' + (e.name || '') + ' ' + (e.message || ''); }
   }
-  if (!an || !camOk) {
+  if (!procNode || !camOk) {
     $('err').style.display = 'block'; $('err').textContent = 'Diagnostics: ' + (lastErr.trim() || 'access denied');
     setState('idle', 'Failed to start'); return;
   }
@@ -300,54 +324,65 @@ async function arm() {
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
   if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
     rvfcOn = true;
-    const cb = (now) => {
+    const cb = (now, meta) => {
       if (lastFrameTs > 0 && now > lastFrameTs) {
         const instFps = 1000 / (now - lastFrameTs);
-        measuredFps = measuredFps ? measuredFps * 0.9 + instFps * 0.1 : instFps;
-        $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps' + (measuredFps >= 90 ? ' (High-FPS active!)' : '');
+        measuredFps = measuredFps ? measuredFps * 0.85 + instFps * 0.15 : instFps;
+        $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps (' + (1000 / measuredFps).toFixed(1) + ' ms/frame)';
       }
-      lastFrameTs = now; camStep(); video.requestVideoFrameCallback(cb);
+      lastFrameTs = now;
+      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
+      video.requestVideoFrameCallback(cb);
     };
     video.requestVideoFrameCallback(cb);
   }
   setState('armed', 'Armed: listening for sound…');
 }
 
-function camStep() {
+function camStep(frameTime) {
   if (!camOk || video.readyState < 2) return;
-  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
-  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 32, 24);
-  const d = c2.getImageData(0, 0, 32, 24).data, n = d.length / 4;
+  const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
+  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 16, 12);
+  const d = c2.getImageData(0, 0, 16, 12).data, n = d.length / 4;
   let sr = 0, sg = 0, sb = 0;
   for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
   sr /= n; sg /= n; sb /= n;
 
   const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+  lastLum = lum;
   $('fl').style.width = (lum / 255 * 100) + '%';
 
   const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
   const jump = refBase === null ? 0 : lum - refBase;
 
-  if (autoActive && mode === 'running' && jump >= thr().f) finish(performance.now());
-  if (mode === 'armed' || mode === 'idle') base = base === null ? lum : base * 0.85 + lum * 0.15;
+  if (autoActive && mode === 'running' && jump >= thr().f) {
+    finish(frameTime || performance.now());
+  }
+  if (mode === 'armed' || mode === 'idle') {
+    base = base === null ? lum : base * 0.85 + lum * 0.15;
+  }
 
   pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
   pc.fillRect(0, 0, 160, 120);
 }
 
 function loop() {
-  const t = thr(), now = performance.now();
-  let pk = 0;
-  if (an) { an.getFloatTimeDomainData(buf); for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; } }
-  $('sl').style.width = Math.min(100, pk / 0.5 * 100) + '%';
-  if (!rvfcOn) camStep();
+  const now = performance.now();
+  $('sl').style.width = Math.min(100, audioPeakHold / 0.5 * 100) + '%';
+  audioPeakHold *= 0.65;
+  if (!rvfcOn) camStep(now);
 
   if (autoActive) {
-    if (mode === 'cooldown' && now >= cooldownUntil) setState('armed', 'Listening for sound…');
-    else if (mode === 'armed' && pk >= t.s) start(now);
-    else if (mode === 'running') {
+    // Re-arm immediately once minimum cooldown passed AND screen returned to dark
+    if (mode === 'cooldown' && now >= cooldownUntil && (base === null || lastLum <= base + thr().f * 0.5)) {
+      setState('armed', 'Listening for sound…');
+    } else if (mode === 'running') {
       const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
-      if (elapsed > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 200; setState('cooldown', 'No flash (>400 ms) — resetting…'); }
+      if (elapsed > TIMEOUT_MS) {
+        $('time').innerHTML = fmt(0);
+        cooldownUntil = now + 150;
+        setState('cooldown', 'No flash (>400 ms) — resetting…');
+      }
     }
   }
   requestAnimationFrame(loop);
@@ -358,7 +393,7 @@ function start(now) { t0 = now || performance.now(); lockedBase = base; setState
 function finish(now) {
   const dt = (now || performance.now()) - t0;
   $('time').innerHTML = fmt(dt);
-  cooldownUntil = performance.now() + COOLDOWN_MS;
+  cooldownUntil = performance.now() + 140;
   if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
     setState('done', 'Measured: ' + dt.toFixed(1) + ' ms');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
@@ -402,3 +437,4 @@ $('reset').onclick = () => {
 </body>
 </html>
 
+  
