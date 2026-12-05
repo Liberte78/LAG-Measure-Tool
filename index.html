@@ -98,3 +98,119 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
   </div>
   <p class="note" id="zcalNote">Subtracted from measured lag. Flip light switch ON/OFF 3× to auto-calibrate.</p>
 </div>
+  <div class="card">
+  <div class="camgrid">
+    <div class="pvw"><canvas id="pv" width="88" height="66"></canvas></div>
+    <div>
+      <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
+      <p class="note" id="fpsInfo">Rate shown after start.</p>
+    </div>
+  </div>
+  <video id="vid" playsinline muted></video>
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><span class="note" id="sbg" style="margin:0">Floor: —</span></div>
+  <div class="meter"><em id="sb"></em><i id="sl"></i><b id="st"></b></div>
+  <input type="range" id="sthr" min="1" max="100" value="80">
+  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><span class="note" id="fbg" style="margin:0">Floor: —</span></div>
+  <div class="meter"><em id="fb"></em><i id="fl"></i><b id="ft"></b></div>
+  <input type="range" id="fthr" min="1" max="100" value="78">
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Shutter Speed &amp; ISO</strong><span class="note" id="expv" style="margin:0"></span></div>
+  <div class="row" style="margin-top:4px">
+    <select id="expmode">
+      <option value="min">Shortest (1.5 ms)</option>
+      <option value="manual">Manual (max 40 ms)</option>
+      <option value="auto">Automatic</option>
+    </select>
+    <select id="isomode">
+      <option value="0.45">ISO: Medium (45%)</option>
+      <option value="0.20">ISO: Low (20%)</option>
+      <option value="0.75">ISO: High (75%)</option>
+      <option value="1.00">ISO: Max (100%)</option>
+      <option value="auto">ISO: Auto</option>
+    </select>
+  </div>
+  <div id="exprow" style="display:none">
+    <div class="row" style="margin-top:8px">
+      <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
+      <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
+    </div>
+  </div>
+  <p class="note" id="expinfo">Configures on start.</p>
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
+  <ol id="hist"></ol>
+  <p class="note" id="empty">No measurements yet.</p>
+</div>
+
+<a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
+<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.98</p>
+</main>
+<script>
+window.onerror = (m, u, l) => {
+  const e = document.getElementById('err');
+  if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
+};
+const $ = id => document.getElementById(id);
+const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+const video = $('vid'), pv = $('pv'), pc = pv ? pv.getContext('2d') : null;
+const cv = document.createElement('canvas'); cv.width = 4; cv.height = 3;
+const c2 = cv.getContext('2d', { willReadFrequently: true });
+const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_PAIR_MS = 450;
+
+let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
+    mode = 'idle', t0 = 0, cooldownUntil = 0, baseGrid = null, lockedGrid = null,
+    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
+    lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastJump = 0,
+    zAudioT = 0, zFlashT = 0, zSamples = [], zArmAfter = 0, zState = null, zBaseLum = null, zPrevOffset = 0,
+    micFloor = 0.015, lumFloor = 4, lastAdaptTs = 0, manualMicUntil = 0, manualFlashUntil = 0;
+
+function getOffset() { const el = $('calOffset'), v = el ? parseFloat(el.value) : 0; return isNaN(v) ? 0 : v; }
+function setOffset(v) {
+  const clean = Math.round(v * 10) / 10;
+  if ($('calOffset')) $('calOffset').value = clean;
+  const b = $('calBadge');
+  if (b) { b.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms'; b.style.color = clean < 0 ? 'var(--bad)' : clean > 0 ? 'var(--ok)' : 'var(--ac2)'; }
+}
+on('calOffset', 'input', () => setOffset(getOffset()));
+on('calMinus', 'click', () => setOffset(getOffset() - 1));
+on('calPlus', 'click', () => setOffset(getOffset() + 1));
+on('calZero', 'click', () => { setOffset(0); zSamples = []; if ($('zPrompt')) $('zPrompt').style.display = 'none'; });
+
+function setZeroUI(active) {
+  const b = $('zeroCalBtn'), c = $('zcalCard');
+  if (b) { b.classList.toggle('active60', active); b.classList.toggle('on', !active); b.textContent = active ? 'Cancel Zero-Cal' : 'Zero-Cal'; }
+  if (c) c.classList.toggle('cal-on', active);
+}
+function setState(m, txt) {
+  mode = m; const s = $('state');
+  if (s) { s.textContent = txt; s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : m === 'zcal' ? 'cal' : ''; }
+  setZeroUI(m === 'zcal');
+}
+setState('idle', 'Ready');
+function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
+function thr() {
+  const sSens = $('sthr') ? +$('sthr').value : 80, fSens = $('fthr') ? +$('fthr').value : 78;
+  return { s: ((101 - sSens) / 100) * 0.5, f: Math.max(2, Math.round((101 - fSens) * 0.8)), sSens, fSens };
+}
+function updUI() {
+  const t = thr();
+  if ($('st')) $('st').style.left = (t.s / 0.5 * 100) + '%';
+  if ($('ft')) $('ft').style.left = Math.min(100, t.f / 80 * 100) + '%';
+  if ($('sb')) $('sb').style.width = Math.min(100, micFloor / 0.5 * 100) + '%';
+  if ($('fb')) $('fb').style.width = Math.min(100, lumFloor / 80 * 100) + '%';
+  if ($('sv')) $('sv').textContent = t.sSens + '%';
+  if ($('fv')) $('fv').textContent = t.fSens + '%';
+  if ($('sbg')) $('sbg').textContent = 'Floor: ' + Math.round(micFloor / 0.5 * 100) + '%';
+  if ($('fbg')) $('fbg').textContent = 'Floor: ' + Math.round(lumFloor / 80 * 100) + '%';
+}
+on('sthr', 'input', () => { manualMicUntil = performance.now() + 8000; updUI(); });
+on('fthr', 'input', () => { manualFlashUntil = performance.now() + 8000; updUI(); });
+updUI();
+
