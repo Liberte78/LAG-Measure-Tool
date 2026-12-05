@@ -5,460 +5,141 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sound → Flash Lag Stopwatch</title>
 <style>
-:root{--bg:#f6f5f1;--fg:#1c1c1a;--mut:#6b6a64;--card:#fff;--bd:#dcdad2;--ac:#d9480f;--ok:#2b8a3e;
+:root{--bg:#f8f4f7;--fg:#1b1521;--mut:#6e6178;--card:#fff;--bd:#e4d8e8;--ac:#e6397a;--ac2:#009bb5;--ok:#0ca678;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161614;--fg:#eeede8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#ff8c4a;--ok:#69db7c}}
-:root[data-theme="dark"]{--bg:#161614;--fg:#eeede8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#ff8c4a;--ok:#69db7c}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}}
+:root[data-theme="dark"]{--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:20px;margin:0 0 4px}
-p.sub{margin:0 0 16px;color:var(--mut);font-size:14px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
-#time{font-size:clamp(44px,15vw,76px);font-variant-numeric:tabular-nums;font-weight:600;text-align:center;letter-spacing:-1px}
-#time small{font-size:.35em;color:var(--mut);font-weight:400}
-#state{text-align:center;color:var(--mut);min-height:1.4em;font-weight:500}
-#state.run{color:var(--ac)}#state.done{color:var(--ok)}
-#err{display:none;text-align:center;color:#e03131;background:rgba(224,49,49,.1);padding:10px;border-radius:8px;margin-top:10px;font-size:13px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.stat{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:var(--bg)}
-.stat span{display:block;font-size:12px;color:var(--mut)}
-.stat strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ok)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
-button,select{flex:1;min-width:120px;min-height:48px;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:520px;margin:0 auto;padding:10px 12px 24px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+h1{font-size:17px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sub{font-size:11px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+#time{font-size:clamp(38px,13vw,62px);font-variant-numeric:tabular-nums;font-weight:700;text-align:center;letter-spacing:-1px;line-height:1.02}
+#time small{font-size:.34em;color:var(--mut);font-weight:400}
+.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;font-size:12px}
+#state{color:var(--mut);font-weight:500}
+#state.run{color:var(--ac)}#state.done{color:var(--ok)}#state.cal{color:var(--ac2)}
+#lastPill{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
+#err{display:none;text-align:center;color:#ff4d6d;background:rgba(255,77,109,.12);padding:6px;border-radius:8px;margin-top:6px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stat{border:1px solid var(--bd);border-radius:9px;padding:6px 4px;background:var(--bg);text-align:center}
+.stat span{display:block;font-size:10px;color:var(--mut)}
+.stat strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;margin-top:1px;color:var(--ok)}
+.stat:first-child strong{color:var(--ac2)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+button,select{flex:1;min-width:100px;min-height:38px;padding:6px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:14px;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
-button.p{background:var(--ac);border-color:var(--ac);color:#fff}
-button.active60{background:var(--ok);border-color:var(--ok);color:#fff}
+button.p{background:linear-gradient(135deg,var(--ac),#ff7b54);border:0;color:#fff}
+button.active60{background:var(--ac2);border-color:var(--ac2);color:#0b1318}
+button.mini{flex:0 0 auto;min-width:auto;min-height:24px;padding:2px 9px;font-size:11px;border-radius:6px}
+button.mini.on{border-color:var(--ac2);color:var(--ac2)}
 select{width:100%;margin-top:4px}
-label{display:block;font-size:14px;margin:14px 0 4px}
-input[type=range]{width:100%;flex:1}
-input[type=number]{width:84px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums}
-.meter{height:8px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden}
-.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ac)}
+.shead{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:8px 0 3px}
+input[type=range]{width:100%;flex:1;accent-color:var(--ac);margin:2px 0}
+input[type=number]{width:72px;min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums}
+.meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:2px}
+.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--ac2),var(--ac))}
 .meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
-.pvw{position:relative;width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#000;margin-top:10px}
+.camgrid{display:grid;grid-template-columns:80px 1fr;gap:10px;align-items:center}
+.pvw{position:relative;width:80px;height:60px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
 #pv{width:100%;height:100%;display:block}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
-ol{margin:8px 0 0;padding-left:24px;font-variant-numeric:tabular-nums}
-.note{font-size:13px;color:var(--mut);margin:6px 0 0}
+ol{margin:4px 0 0;padding-left:20px;font-variant-numeric:tabular-nums;font-size:12px;max-height:130px;overflow-y:auto}
+.note{font-size:11px;color:var(--mut);margin:4px 0 0}
+a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:13px}
+.sig{text-align:right;font-size:9px;letter-spacing:1.2px;font-weight:700;color:rgba(46,229,157,0.22);margin-top:8px;user-select:none}
 </style>
 </head>
 <body>
 <main>
-<h1>Stopwatch: Sound → Flash</h1>
-<p class="sub">Continuous audio trigger + fast flash jump detector (range: 5–300 ms, reset at 400 ms).</p>
+<div class="hdr">
+  <h1>Sound → Flash Lag</h1>
+  <span class="sub">0–300 ms · 400 ms reset</span>
+</div>
 
 <div class="card">
   <div id="time">0.000<small> s</small></div>
-  <div id="state">Ready</div>
+  <div class="sbar">
+    <div id="state">Ready</div>
+    <div id="lastPill">Last: —</div>
+  </div>
   <div id="err"></div>
 
   <div class="stats">
     <div class="stat">
-      <span>Last result</span>
-      <strong id="lastRes">—</strong>
+      <span>Fastest (Min)</span>
+      <strong id="minRes">—</strong>
     </div>
     <div class="stat">
-      <span id="avgLabel">Average (5 fastest)</span>
-      <strong id="avgRes">—</strong>
+      <span id="top5Label">Top 5% Avg</span>
+      <strong id="top5Res">—</strong>
+    </div>
+    <div class="stat">
+      <span id="trimLabel">Trimmed 1%</span>
+      <strong id="trimRes">—</strong>
     </div>
   </div>
 
   <div class="row">
-    <button type="button" class="p" id="autoBtn">Start auto test</button>
-    <button type="button" id="reset">Reset</button>
+    <button type="button" class="p" id="autoBtn">Start test</button>
+    <button type="button" id="reset">Reset &amp; Auto-Cal</button>
   </div>
 </div>
 
 <div class="card">
-  <strong>Camera Sensor (Averaged Color)</strong>
-  <div class="pvw"><canvas id="pv" width="160" height="120"></canvas></div>
+  <div class="camgrid">
+    <div class="pvw"><canvas id="pv" width="80" height="60"></canvas></div>
+    <div>
+      <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
+      <p class="note" id="fpsInfo">Rate shown after start.</p>
+    </div>
+  </div>
   <video id="vid" playsinline muted></video>
-  <div class="row">
-    <button type="button" id="fpsLockBtn">Lock 60 FPS (320×240 fast mode)</button>
-  </div>
-  <p class="note" id="fpsInfo">Live camera rate will appear after starting.</p>
 </div>
 
 <div class="card">
-  <strong>Camera Shutter Speed</strong>
-  <label for="expmode">Mode</label>
+  <div class="shead" style="margin-top:0">
+    <span>Mic sensitivity: <strong id="sv"></strong></span>
+    <button type="button" class="mini on" id="autoMicBtn">Auto</button>
+  </div>
+  <div class="meter"><i id="sl"></i><b id="st"></b></div>
+  <input type="range" id="sthr" min="1" max="100" value="80">
+
+  <div class="shead">
+    <span>Flash sensitivity: <strong id="fv"></strong></span>
+    <button type="button" class="mini on" id="autoFlashBtn">Auto</button>
+  </div>
+  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
+  <input type="range" id="fthr" min="1" max="100" value="84">
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Measurements (&lt;300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
+  <ol id="hist"></ol>
+  <p class="note" id="empty">No measurements yet (~15–25 ms mobile baseline offset).</p>
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Shutter Speed</strong><span class="note" id="expv" style="margin:0"></span></div>
   <select id="expmode">
-    <option value="min">Shortest possible</option>
-    <option value="manual">Manual (max 40 ms)</option>
+    <option value="manual">Manual (8 ms — best for short flashes)</option>
+    <option value="min">Shortest possible (1.5 ms)</option>
     <option value="auto">Automatic</option>
   </select>
-  <div id="exprow" style="display:none">
-    <label for="exp">Manual shutter (ms, max 40): <span id="expv"></span></label>
-    <div class="row" style="margin-top:4px">
+  <div id="exprow">
+    <div class="row" style="margin-top:6px">
       <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
       <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
     </div>
   </div>
-  <p class="note" id="expinfo">Will configure after camera starts.</p>
+  <p class="note" id="expinfo">Configures on start.</p>
 </div>
 
-<div class="card">
-  <label style="margin-top:0">Mic sensitivity: <span id="sv"></span></label>
-  <div class="meter"><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="80">
-
-  <label>Flash sensitivity (brightness jump): <span id="fv"></span></label>
-  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="1" max="100" value="82">
-</div>
-
-<div class="card">
-  <strong>Measurements (5–300 ms)</strong>
-  <ol id="hist"></ol>
-  <p class="note" id="empty">No measurements yet.</p>
-  <p class="note">Note: Mobile browsers add ~15–25 ms baseline audio/camera pipeline offset. Fastest runs represent true frame-aligned latency.</p>
-</div>
-
-<div class="card">
-  <strong>Flash Generator (PC / PS5)</strong>
-  <p class="note">Open on the display you are testing. Flashes white for 100 ms on mouse click, Spacebar, or controller button.</p>
-  <div class="row">
-    <a href="test/" style="flex:1;text-align:center;text-decoration:none;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-weight:600">Open flash generator →</a>
-  </div>
-</div>
+<a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
+<div class="sig">BY LIBERTE78</div>
 </main>
-<script>
-window.onerror = (m, u, l) => {
-  const e = document.getElementById('err');
-  if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
-};
-const $ = id => document.getElementById(id);
-const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
-const cv = document.createElement('canvas'); cv.width = 16; cv.height = 12;
-const c2 = cv.getContext('2d', { willReadFrequently: true });
-const MIN_VALID_MS = 5, MAX_VALID_MS = 300, TIMEOUT_MS = 400;
-
-let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
-    mode = 'idle', t0 = 0, cooldownUntil = 0, cooldownMaxUntil = 0, base = null, lockedBase = null,
-    results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
-    lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastLum = 0;
-
-function setState(m, txt) {
-  mode = m; const s = $('state'); s.textContent = txt;
-  s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : '';
-}
-function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
-
-function thr() {
-  const sSens = +$('sthr').value;
-  const fSens = +$('fthr').value;
-  const sThresh = ((101 - sSens) / 100) * 0.5;
-  const fThresh = Math.max(2, Math.round((101 - fSens) * 0.8)); // 2 .. 80 jump units
-  return { s: sThresh, f: fThresh, sSens, fSens };
-}
-
-function updUI() {
-  const t = thr();
-  $('st').style.left = (t.s / 0.5 * 100) + '%';
-  $('ft').style.left = Math.min(100, t.f) + '%';
-  $('sv').textContent = t.sSens + '% (trigger ≥ ' + Math.round(t.s / 0.5 * 100) + '%)';
-  $('fv').textContent = t.fSens + '% (jump ≥ +' + t.f + ')';
-}
-['sthr', 'fthr'].forEach(id => $(id).addEventListener('input', updUI));
-updUI();
-
-function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
-
-async function applyExposure() {
-  const info = $('expinfo'), m = $('expmode').value;
-  $('exprow').style.display = m === 'manual' ? 'block' : 'none';
-  if ($('expNum')) $('expv').textContent = clampExpMs($('expNum').value).toFixed(1) + ' ms';
-  if (!vtrack) return;
-
-  let caps = {};
-  try { caps = vtrack.getCapabilities ? vtrack.getCapabilities() : {}; } catch (e) {}
-
-  try {
-    await vtrack.applyConstraints({
-      frameRate: lock60 ? { min: 55, ideal: 60 } : { ideal: 60 }
-    });
-  } catch (e) {
-    try { await vtrack.applyConstraints({ frameRate: { ideal: 60 } }); } catch (e2) {}
-  }
-
-  const advLocks = {};
-  if ((caps.focusMode || []).includes('manual')) advLocks.focusMode = 'manual';
-  else if ((caps.focusMode || []).includes('single-shot')) advLocks.focusMode = 'single-shot';
-  if ((caps.whiteBalanceMode || []).includes('manual')) advLocks.whiteBalanceMode = 'manual';
-
-  const okManual = caps.exposureTime && (caps.exposureMode || []).includes('manual');
-  if (!okManual) {
-    expCaps = null; $('exprow').style.display = 'none';
-    if (caps.exposureCompensation) advLocks.exposureCompensation = caps.exposureCompensation.min;
-    try { if (Object.keys(advLocks).length) await vtrack.applyConstraints({ advanced: [advLocks] }); } catch (e) {}
-    const st = vtrack.getSettings ? vtrack.getSettings() : {};
-    info.textContent = 'Manual shutter unavailable (forced min EV & high FPS'
-      + (st.frameRate ? ': ' + Math.round(st.frameRate) + ' fps' : '') + ').';
-    return;
-  }
-
-  const et = caps.exposureTime, sl = $('exp'), num = $('expNum');
-  const minMs = Math.min(40, Math.max(0.5, et.min / 10));
-  const maxMs = Math.max(minMs, Math.min(40, et.max / 10));
-  if (!expCaps) {
-    sl.min = minMs; sl.max = maxMs; sl.step = 0.5;
-    if (num) { num.min = minMs; num.max = maxMs; num.step = 0.5; }
-    const v0 = Math.min(maxMs, Math.max(minMs, 8)); sl.value = v0; if (num) num.value = v0;
-  }
-  expCaps = et;
-
-  const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
-  const safeMin = Math.min(et.max, Math.max(et.min, 15));
-  const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
-  $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
-
-  const expConstraint = m === 'auto'
-    ? { exposureMode: 'continuous' }
-    : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
-
-  if (m !== 'auto' && caps.iso) {
-    expConstraint.iso = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * 0.85);
-  }
-
-  try {
-    await vtrack.applyConstraints({ advanced: [Object.assign(advLocks, expConstraint)] });
-    const st = vtrack.getSettings();
-    info.textContent = 'Range: ' + (et.min / 10).toFixed(2) + '–' + (et.max / 10).toFixed(1) + ' ms.'
-      + (st.exposureTime != null ? ' Shutter: ' + (st.exposureTime / 10).toFixed(2) + ' ms.' : '')
-      + (st.iso != null ? ' ISO: ' + Math.round(st.iso) + '.' : '')
-      + (st.frameRate ? ' Target: ' + Math.round(st.frameRate) + ' fps.' : '');
-  } catch (e) { info.textContent = 'Exposure error: ' + (e.name || e.message); }
-}
-
-$('expmode').addEventListener('input', applyExposure);
-$('exp').addEventListener('input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
-if ($('expNum')) {
-  $('expNum').addEventListener('input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
-  $('expNum').addEventListener('blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; $('exp').value = c; applyExposure(); });
-}
-  function gum(c) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices API (check HTTPS)'));
-  return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Permission timeout (10s)')), 10000))]);
-}
-
-function attachVideoFrameLoop() {
-  if (!('requestVideoFrameCallback' in video)) return;
-  rvfcOn = true;
-  const cb = (now) => {
-    if (!camOk) { rvfcOn = false; return; }
-    if (lastFrameTs > 0 && now > lastFrameTs) {
-      const instFps = 1000 / (now - lastFrameTs);
-      measuredFps = measuredFps ? measuredFps * 0.85 + instFps * 0.15 : instFps;
-      $('fpsInfo').textContent = 'Measured camera rate: ~' + Math.round(measuredFps) + ' fps (' + (1000 / measuredFps).toFixed(1) + ' ms/frame)';
-    }
-    lastFrameTs = now;
-    // Always use performance.now() so audio & video share the exact same clock!
-    camStep(performance.now());
-    video.requestVideoFrameCallback(cb);
-  };
-  video.requestVideoFrameCallback(cb);
-}
-
-async function startCameraStream() {
-  if (vtrack) { try { vtrack.stop(); } catch (e) {} vtrack = null; }
-  lastFrameTs = 0; measuredFps = 0; base = null; lockedBase = null;
-  const constraints = lock60
-    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
-    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
-  let vs;
-  try {
-    vs = await gum(constraints);
-  } catch (e) {
-    vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } });
-  }
-  video.srcObject = vs; await video.play();
-  vtrack = vs.getVideoTracks()[0]; camOk = true; expCaps = null;
-  await applyExposure();
-  attachVideoFrameLoop();
-}
-
-$('fpsLockBtn').onclick = async () => {
-  lock60 = !lock60;
-  const b = $('fpsLockBtn');
-  b.classList.toggle('active60', lock60);
-  b.textContent = lock60 ? '60 FPS Lock: ON (320×240)' : 'Lock 60 FPS (320×240 fast mode)';
-  if (camOk) {
-    $('fpsInfo').textContent = 'Switching camera mode…';
-    try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = 'Switch failed: ' + (e.message || e.name); }
-  }
-};
-
-function setupContinuousAudio(stream) {
-  const src = ctx.createMediaStreamSource(stream);
-  procNode = ctx.createScriptProcessor(512, 1, 1);
-  const muteGain = ctx.createGain();
-  muteGain.gain.value = 0;
-  procNode.onaudioprocess = (ev) => {
-    const input = ev.inputBuffer.getChannelData(0);
-    let pk = 0;
-    for (let i = 0; i < input.length; i++) {
-      const a = Math.abs(input[i]);
-      if (a > pk) pk = a;
-    }
-    if (pk > audioPeakHold) audioPeakHold = pk;
-    if (autoActive && mode === 'armed' && pk >= thr().s) {
-      start(performance.now());
-    }
-  };
-  src.connect(procNode);
-  procNode.connect(muteGain);
-  muteGain.connect(ctx.destination);
-}
-
-async function arm() {
-  const b = $('autoBtn');
-  if (autoActive) {
-    autoActive = false; b.textContent = 'Start auto test'; b.classList.add('p');
-    setState('idle', 'Test stopped'); return;
-  }
-  lastErr = ''; $('err').style.display = 'none';
-  setState('idle', 'Starting microphone and camera…');
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  try { await ctx.resume(); } catch (e) {}
-
-  if (!procNode) {
-    try {
-      const as = await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      setupContinuousAudio(as);
-    } catch (e) { procNode = null; lastErr = 'MIC: ' + (e.name || '') + ' ' + (e.message || ''); }
-  }
-  if (!camOk) {
-    try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' | CAM: ' + (e.name || '') + ' ' + (e.message || ''); }
-  }
-  if (!procNode || !camOk) {
-    $('err').style.display = 'block'; $('err').textContent = 'Diagnostics: ' + (lastErr.trim() || 'access denied');
-    setState('idle', 'Failed to start'); return;
-  }
-
-  autoActive = true; b.textContent = 'Stop test'; b.classList.remove('p');
-  base = null; lockedBase = null; $('time').innerHTML = fmt(0);
-  if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
-  if (!rvfcOn) attachVideoFrameLoop();
-  setState('armed', 'Armed: listening for sound…');
-}
-
-function camStep(nowTs) {
-  if (!camOk || video.readyState < 2) return;
-  const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
-  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 16, 12);
-  const d = c2.getImageData(0, 0, 16, 12).data, n = d.length / 4;
-  let sr = 0, sg = 0, sb = 0;
-  for (let i = 0; i < d.length; i += 4) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; }
-  sr /= n; sg /= n; sb /= n;
-
-  const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-  lastLum = lum;
-
-  const refBase = (mode === 'running' && lockedBase !== null) ? lockedBase : base;
-  const jump = refBase === null ? 0 : Math.max(0, lum - refBase);
-
-  // Meter bar now directly shows the brightness JUMP on the exact same 0..100 scale as the threshold marker!
-  $('fl').style.width = Math.min(100, jump) + '%';
-
-  if (autoActive && mode === 'running' && jump >= thr().f) {
-    finish(nowTs || performance.now());
-  } else if (autoActive && mode === 'armed' && jump >= thr().f) {
-    // Helpful hint when a flash happened without sound trigger
-    $('state').textContent = 'Flash seen (no sound trigger — check Mic sensitivity)';
-  }
-
-  if (mode === 'armed' || mode === 'idle') {
-    if (base === null) base = lum;
-    else if (lum < base) base = base * 0.5 + lum * 0.5; // Fast recovery after a flash ends
-    else base = base * 0.95 + lum * 0.05;                 // Slow upward drift so gradual changes don't hide flashes
-  }
-
-  pc.fillStyle = 'rgb(' + (sr | 0) + ',' + (sg | 0) + ',' + (sb | 0) + ')';
-  pc.fillRect(0, 0, 160, 120);
-}
-
-function loop() {
-  const now = performance.now();
-  $('sl').style.width = Math.min(100, audioPeakHold / 0.5 * 100) + '%';
-  audioPeakHold *= 0.65;
-  if (!rvfcOn) camStep(now);
-
-  if (autoActive) {
-    if (mode === 'cooldown') {
-      const darkAgain = base === null || lastLum <= base + thr().f * 0.6;
-      if ((now >= cooldownUntil && darkAgain) || now >= cooldownMaxUntil) {
-        if (now >= cooldownMaxUntil) base = lastLum; // Force re-baseline if room brightness shifted
-        setState('armed', 'Listening for sound…');
-      }
-    } else if (mode === 'running') {
-      const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
-      if (elapsed > TIMEOUT_MS) {
-        $('time').innerHTML = fmt(0);
-        enterCooldown(now, 120, 'No flash (>400 ms) — resetting…');
-      }
-    }
-  }
-  requestAnimationFrame(loop);
-}
-
-function enterCooldown(now, minWaitMs, msg) {
-  cooldownUntil = now + minWaitMs;
-  cooldownMaxUntil = now + 450; // Hard cap so cooldown can NEVER get stuck
-  setState('cooldown', msg);
-}
-
-function start(now) {
-  t0 = now || performance.now();
-  lockedBase = base;
-  setState('running', 'Sound detected. Waiting for flash…');
-}
-
-function finish(now) {
-  const finishTs = now || performance.now();
-  const dt = finishTs - t0;
-  $('time').innerHTML = fmt(dt);
-  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    results.push(dt); renderHist();
-    enterCooldown(finishTs, 100, 'Measured: ' + dt.toFixed(1) + ' ms');
-    $('state').className = 'done';
-  } else {
-    enterCooldown(finishTs, 100, 'Rejected (' + dt.toFixed(1) + ' ms outside 5–300 ms)');
-  }
-}
-
-function renderHist() {
-  $('empty').style.display = results.length ? 'none' : 'block';
-  if (!results.length) {
-    $('lastRes').textContent = '—'; $('avgLabel').textContent = 'Average (5 fastest)'; $('avgRes').textContent = '—';
-    $('hist').innerHTML = ''; return;
-  }
-  const last = results[results.length - 1];
-  $('lastRes').textContent = last.toFixed(1) + ' ms';
-  const bucket = Math.floor(results.length / 5) * 5;
-  $('avgLabel').textContent = 'Average (' + (bucket || 5) + ' fastest)';
-  if (bucket >= 5) {
-    const bestN = results.slice().sort((a, b) => a - b).slice(0, bucket);
-    $('avgRes').textContent = (bestN.reduce((sum, v) => sum + v, 0) / bucket).toFixed(1) + ' ms';
-  } else {
-    $('avgRes').textContent = 'Test ' + results.length + '/5';
-  }
-  const cutoff = bucket >= 5 ? results.slice().sort((a, b) => a - b)[bucket - 1] : Infinity;
-  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
-    const num = results.length - i;
-    const tag = (bucket >= 5 && r <= cutoff) ? ' ★' : '';
-    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms (' + (r / 1000).toFixed(3) + ' s)' + tag + '</li>';
-  }).join('');
-}
-
-$('autoBtn').onclick = arm;
-$('reset').onclick = () => {
-  results = []; base = null; lockedBase = null; renderHist(); $('time').innerHTML = fmt(0);
-  setState(autoActive ? 'armed' : 'idle', autoActive ? 'History reset: listening for sound…' : 'Ready');
-};
-</script>
+<script src="app.js"></script>
 </body>
 </html>
-
