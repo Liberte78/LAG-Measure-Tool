@@ -15,8 +15,8 @@ main{max-width:520px;margin:0 auto;padding:14px 12px 32px}
 .hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .sub{font-size:12px;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;transition:border-color .2s}
-.card.cal-on{border-color:var(--ac2);box-shadow:0 0 0 1px var(--ac2)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;transition:all .2s}
+.card.cal-on{border-color:var(--ac2);background:linear-gradient(180deg,rgba(0,229,255,.08),var(--card));box-shadow:0 0 0 1px var(--ac2)}
 #time{font-size:clamp(42px,14vw,68px);font-variant-numeric:tabular-nums;font-weight:700;text-align:center;letter-spacing:-1px;line-height:1.05}
 #time small{font-size:.34em;color:var(--mut);font-weight:400}
 .sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-size:13px}
@@ -34,6 +34,7 @@ button,select{flex:1;min-width:90px;min-height:42px;padding:8px 10px;border-radi
 button{font-weight:600;cursor:pointer}
 button.p{background:linear-gradient(135deg,var(--ac),#ff7b54);border:0;color:#fff}
 button.active60{background:var(--ac2);border-color:var(--ac2);color:#0b1318}
+button.okbtn{background:var(--ok);border-color:var(--ok);color:#0b1318}
 button.mini{flex:0 0 auto;min-width:38px;min-height:36px;padding:4px 10px;font-size:12px;border-radius:8px}
 button.mini.on{border-color:var(--ac2);color:var(--ac2)}
 select{width:100%;margin-top:4px}
@@ -47,6 +48,7 @@ input[type=number]{width:68px;min-height:36px;padding:4px 6px;border-radius:8px;
 .pvw{position:relative;width:88px;height:66px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
 #pv{width:100%;height:100%;display:block}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+.zprompt{display:none;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(0,229,255,.12);border:1px solid var(--ac2);font-size:12px}
 ol{margin:6px 0 0;padding-left:22px;font-variant-numeric:tabular-nums;font-size:13px;max-height:190px;overflow-y:auto}
 .note{font-size:12px;color:var(--mut);margin:5px 0 0}
 a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:14px}
@@ -55,7 +57,7 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.94</span></h1>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.95</span></h1>
   <span class="sub">0–300 ms · 400 ms reset</span>
 </div>
 
@@ -82,16 +84,23 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <div class="card" id="zcalCard">
   <div class="shead" style="margin-top:0">
     <strong>Zero-Lag Calibration</strong>
-    <span class="note" id="calBadge" style="margin:0;color:var(--ac2);font-weight:600">0.0 ms</span>
+    <span class="note" id="calBadge" style="margin:0;color:var(--ac2);font-weight:700">0.0 ms</span>
   </div>
   <div class="row" style="margin-top:8px;flex-wrap:nowrap">
-    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Start Zero-Cal</button>
+    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Zero-Cal</button>
     <button type="button" class="mini" id="calMinus">−1</button>
     <input type="number" id="calOffset" step="0.5" value="0">
     <button type="button" class="mini" id="calPlus">+1</button>
     <button type="button" class="mini" id="calZero">0</button>
   </div>
-  <p class="note" id="zcalNote">Toggle light switch on/off 3–5× to measure phone A/V offset.</p>
+  <div class="zprompt" id="zPrompt">
+    <div id="zPromptTxt"></div>
+    <div class="row" style="margin-top:6px">
+      <button type="button" class="mini okbtn" id="zKeepBtn" style="flex:1">Keep offset</button>
+      <button type="button" class="mini" id="zRetryBtn" style="flex:1">Retry</button>
+    </div>
+  </div>
+  <p class="note" id="zcalNote">Measures phone camera vs mic offset using a physical light switch.</p>
 </div>
 
 <div class="card">
@@ -137,8 +146,8 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 </div>
 
 <a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.94</p>
+<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.95</p>
 </main>
-<script src="app.js?v=0.94"></script>
+<script src="app.js?v=0.95"></script>
 </body>
 </html>
