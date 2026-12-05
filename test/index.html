@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test błysku 100 ms (PC / PS5)</title>
+<title>100 ms Flash Generator (PC / PS5)</title>
 <style>
   html, body {
     margin: 0;
@@ -11,15 +11,14 @@
     width: 100%;
     height: 100%;
     background: #000;
-    color: #fff;
-    font-family: system-ui, sans-serif;
+    color: #f5eef8;
+    font-family: system-ui, -apple-system, sans-serif;
     user-select: none;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 16px;
   }
   body.flash {
     background: #fff !important;
@@ -31,29 +30,36 @@
   }
   #ui {
     text-align: center;
-    padding: 20px;
+    padding: 24px;
     transition: opacity 0.15s;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 16px;
+    background: linear-gradient(90deg, #ff4f8b, #ff9e5e, #00e5ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
   button {
     padding: 14px 28px;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     border-radius: 10px;
-    border: 1px solid #444;
-    background: #1c1c1c;
+    border: 0;
+    background: linear-gradient(135deg, #ff4f8b, #ff7b54);
     color: #fff;
     cursor: pointer;
   }
   button:hover {
-    background: #2c2c2c;
+    filter: brightness(1.1);
   }
   p {
-    color: #888;
+    color: #9e8fb0;
     font-size: 14px;
-    margin: 12px 0 0;
+    margin: 14px 0 0;
   }
   #padStatus {
-    color: #69db7c;
+    color: #00e5ff;
     font-size: 13px;
     margin-top: 8px;
   }
@@ -61,9 +67,10 @@
 </head>
 <body>
   <div id="ui">
-    <button id="fsBtn" type="button">Włącz pełny ekran</button>
-    <p>Kliknij LPM, naciśnij Spację lub dowolny przycisk pada (PS5 / PC) → błysk 100 ms</p>
-    <div id="padStatus">Szukam kontrolera (naciśnij przycisk na padzie)…</div>
+    <h1>100 ms Display Flash Generator</h1>
+    <button id="fsBtn" type="button">Enter Full Screen</button>
+    <p>Left-click, press Spacebar, or tap any controller button (PS5 / PC) → 100 ms flash</p>
+    <div id="padStatus">Waiting for controller (press any button)…</div>
   </div>
 
 <script>
@@ -91,12 +98,10 @@
     }
   });
 
-  // Mysz (LPM)
   window.addEventListener('mousedown', (e) => {
     if (e.button === 0) triggerFlash();
   });
 
-  // Klawiatura (Spacja)
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !e.repeat) {
       e.preventDefault();
@@ -104,7 +109,6 @@
     }
   });
 
-  // Kontroler (PS5 DualSense / Xbox / Gamepad API)
   function pollGamepads() {
     if (navigator.getGamepads) {
       const pads = navigator.getGamepads();
@@ -123,7 +127,7 @@
         }
       }
       if (connectedName) {
-        padStatus.textContent = 'Kontroler aktywny: ' + connectedName;
+        padStatus.textContent = 'Controller active: ' + connectedName;
       }
     }
     requestAnimationFrame(pollGamepads);
