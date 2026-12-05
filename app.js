@@ -126,3 +126,205 @@ function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices (HTTPS required)'));
   return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout (10s)')), 10000))]);
 }
+async function startCameraStream() {
+  if (vtrack) { try { vtrack.stop(); } catch (e) {} vtrack = null; }
+  lastFrameTs = 0; measuredFps = 0;
+  const constraints = lock60
+    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
+    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
+  let vs;
+  try { vs = await gum(constraints); } catch (e) { vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } }); }
+  video.srcObject = vs; await video.play();
+  vtrack = vs.getVideoTracks()[0]; camOk = true; expCaps = null;
+  await applyExposure();
+}
+
+$('fpsLockBtn').onclick = async () => {
+  lock60 = !lock60; const b = $('fpsLockBtn');
+  b.classList.toggle('active60', lock60);
+  b.textContent = lock60 ? '60 FPS Lock: ON' : 'Lock 60 FPS (320×240)';
+  if (camOk) { try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = 'Switch failed'; } }
+};
+
+function setupContinuousAudio(stream) {
+  const src = ctx.createMediaStreamSource(stream);
+  procNode = ctx.createScriptProcessor(256, 1, 1);
+  const muteGain = ctx.createGain(); muteGain.gain.value = 0;
+  procNode.onaudioprocess = (ev) => {
+    const input = ev.inputBuffer.getChannelData(0);
+    let pk = 0;
+    for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > pk) pk = a; }
+    if (pk > audioPeakHold) audioPeakHold = pk;
+    if (mode === 'cal' && pk > calMicMax) calMicMax = pk;
+    if (!autoActive || pk < thr().s) return;
+    const now = performance.now();
+    if (mode === 'armed') start(now);
+    else if (mode === 'zcal' && !zAudioT) { zAudioT = now; checkZeroCal(); }
+  };
+  src.connect(procNode); procNode.connect(muteGain); muteGain.connect(ctx.destination);
+}
+
+async function arm() {
+  const b = $('autoBtn');
+  if (autoActive) {
+    autoActive = false; b.textContent = 'Start test'; b.classList.add('p');
+    setState('idle', 'Stopped'); return;
+  }
+  lastErr = ''; $('err').style.display = 'none'; setState('idle', 'Starting sensors…');
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  try { await ctx.resume(); } catch (e) {}
+  if (!procNode) {
+    try { setupContinuousAudio(await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })); }
+    catch (e) { procNode = null; lastErr = 'MIC: ' + (e.name || e.message); }
+  }
+  if (!camOk) {
+    try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' CAM: ' + (e.name || e.message); }
+  }
+  if (!procNode || !camOk) {
+    $('err').style.display = 'block'; $('err').textContent = lastErr.trim() || 'Permission denied';
+    setState('idle', 'Start failed'); return;
+  }
+  autoActive = true; b.textContent = 'Stop test'; b.classList.remove('p');
+  baseGrid = null; lockedGrid = null; $('time').innerHTML = fmt(0);
+  if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
+  if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
+    rvfcOn = true;
+    const cb = (now, meta) => {
+      if (lastFrameTs > 0 && now > lastFrameTs) {
+        const instFps = 1000 / (now - lastFrameTs);
+        measuredFps = measuredFps ? measuredFps * 0.85 + instFps * 0.15 : instFps;
+        $('fpsInfo').textContent = '~' + Math.round(measuredFps) + ' fps (' + (1000 / measuredFps).toFixed(1) + ' ms/f)';
+      }
+      lastFrameTs = now;
+      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
+      video.requestVideoFrameCallback(cb);
+    };
+    video.requestVideoFrameCallback(cb);
+  }
+  startCal(true, true);
+}
+
+function checkZeroCal() {
+  if (!zAudioT || !zFlashT) return;
+  const diff = zFlashT - zAudioT;
+  if (Math.abs(diff) <= 150) {
+    setOffset(diff);
+    setState('done', 'Zero-Cal offset: ' + (diff > 0 ? '+' : '') + diff.toFixed(1) + ' ms');
+  } else {
+    setState('cooldown', 'Zero-Cal out of range (' + diff.toFixed(0) + ' ms)');
+  }
+  zAudioT = 0; zFlashT = 0;
+  cooldownUntil = performance.now() + 300;
+  mode = 'cooldown';
+}
+
+function camStep(frameTime) {
+  if (!camOk || video.readyState < 2) return;
+  const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
+  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
+  const d = c2.getImageData(0, 0, 4, 3).data;
+  const ref = (mode === 'running' && lockedGrid) ? lockedGrid : baseGrid;
+  let maxJ = 0, sr = 0, sg = 0, sb = 0;
+  const cur = new Float32Array(12);
+  for (let i = 0; i < 12; i++) {
+    const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+    sr += r; sg += g; sb += b;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    cur[i] = lum;
+    if (ref) { const j = Math.abs(lum - ref[i]); if (j > maxJ) maxJ = j; }
+  }
+  lastJump = maxJ;
+  $('fl').style.width = Math.min(100, maxJ / 80 * 100) + '%';
+
+  if (mode === 'cal' && maxJ > calJumpMax) calJumpMax = maxJ;
+  if (autoActive && maxJ >= thr().f) {
+    const ft = frameTime || performance.now();
+    if (mode === 'running') finish(ft);
+    else if (mode === 'zcal' && !zFlashT) { zFlashT = ft; checkZeroCal(); }
+  }
+  if (!baseGrid) baseGrid = cur;
+  else if (mode === 'armed' || mode === 'idle' || mode === 'cal') {
+    for (let i = 0; i < 12; i++) baseGrid[i] = baseGrid[i] * 0.85 + cur[i] * 0.15;
+  }
+  pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')';
+  pc.fillRect(0, 0, 88, 66);
+}
+
+function loop() {
+  const now = performance.now();
+  $('sl').style.width = Math.min(100, audioPeakHold / 0.5 * 100) + '%';
+  audioPeakHold *= 0.65;
+  if (!rvfcOn) camStep(now);
+
+  if (autoActive) {
+    if (mode === 'cal' && now >= calUntil) {
+      if (calMicWanted) {
+        const targetS = Math.min(0.45, Math.max(0.02, calMicMax * 1.45 + 0.015));
+        $('sthr').value = Math.min(98, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
+      }
+      if (calFlashWanted) {
+        const targetF = Math.min(75, Math.max(5, Math.round(calJumpMax * 2.2 + 5)));
+        $('fthr').value = Math.min(98, Math.max(10, Math.round(101 - targetF / 0.8)));
+      }
+      updUI();
+      setState('armed', 'Listening for sound…');
+    } else if (mode === 'cooldown' && now >= cooldownUntil && lastJump <= thr().f * 0.5) {
+      setState('armed', 'Listening for sound…');
+    } else if (mode === 'running') {
+      const elapsed = Math.max(0, (now - t0) - getOffset());
+      $('time').innerHTML = fmt(elapsed);
+      if (now - t0 > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 150; setState('cooldown', 'No flash (>400 ms) — reset'); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function start(now) { t0 = now || performance.now(); lockedGrid = baseGrid ? new Float32Array(baseGrid) : null; setState('running', 'Sound! Waiting for flash…'); }
+
+function finish(now) {
+  const rawDt = (now || performance.now()) - t0;
+  const dt = Math.max(0, rawDt - getOffset());
+  $('time').innerHTML = fmt(dt);
+  cooldownUntil = performance.now() + 140;
+  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
+    setState('done', 'Hit: ' + dt.toFixed(1) + ' ms');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    results.push(dt); renderHist();
+  } else {
+    setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms)');
+  }
+  mode = 'cooldown';
+}
+
+function renderHist() {
+  const n = results.length;
+  $('empty').style.display = n ? 'none' : 'block';
+  if (!n) {
+    $('lastPill').textContent = 'Last: —';
+    $('minRes').textContent = '—'; $('top5Res').textContent = '—'; $('trimRes').textContent = '—';
+    $('top5Label').textContent = 'Top 5% Avg'; $('trimLabel').textContent = 'Trimmed 1%';
+    $('hist').innerHTML = ''; return;
+  }
+  const sorted = results.slice().sort((a, b) => a - b);
+  $('lastPill').textContent = 'Last: ' + results[n - 1].toFixed(1) + ' ms';
+  $('minRes').textContent = sorted[0].toFixed(1) + ' ms';
+  const k5 = Math.max(1, Math.ceil(n * 0.05));
+  $('top5Label').textContent = 'Top 5% (' + k5 + ')';
+  $('top5Res').textContent = (sorted.slice(0, k5).reduce((a, b) => a + b, 0) / k5).toFixed(1) + ' ms';
+  const cut = n >= 5 ? Math.max(1, Math.floor(n * 0.01)) : 0;
+  const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
+  $('trimLabel').textContent = cut > 0 ? 'Trimmed (-' + (cut * 2) + ')' : 'Trimmed 1%';
+  $('trimRes').textContent = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1) + ' ms';
+  const cutoff5 = sorted[k5 - 1];
+  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
+    const num = n - i;
+    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms' + (r <= cutoff5 ? ' ★' : '') + '</li>';
+  }).join('');
+}
+
+$('autoBtn').onclick = arm;
+$('reset').onclick = () => {
+  results = []; baseGrid = null; lockedGrid = null; renderHist(); $('time').innerHTML = fmt(0);
+  if (autoActive) startCal(true, true);
+  else setState('idle', 'Ready');
+};
