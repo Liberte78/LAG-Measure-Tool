@@ -6,14 +6,14 @@ const $ = id => document.getElementById(id);
 const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
 const cv = document.createElement('canvas'); cv.width = 4; cv.height = 3;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
-const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400;
+const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_TIMEOUT_MS = 3000;
 
 let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, baseGrid = null, lockedGrid = null,
     results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
     lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastJump = 0,
     calUntil = 0, calMicMax = 0, calJumpMax = 0, calMicWanted = false, calFlashWanted = false,
-    zAudioT = 0, zFlashT = 0;
+    zAudioT = 0, zFlashT = 0, zSamples = [];
 
 function getOffset() {
   const v = parseFloat($('calOffset').value);
@@ -63,10 +63,16 @@ $('autoMicBtn').onclick = () => { if (!autoActive) { calMicWanted = true; arm();
 $('autoFlashBtn').onclick = () => { if (!autoActive) { calFlashWanted = true; arm(); } else startCal(false, true); };
 
 $('zeroCalBtn').onclick = async () => {
+  if (mode === 'zcal') {
+    zAudioT = 0; zFlashT = 0; lockedGrid = null;
+    setState('armed', 'Zero-Cal locked: ' + (getOffset() > 0 ? '+' : '') + getOffset().toFixed(1) + ' ms');
+    return;
+  }
   if (!autoActive) await arm();
   if (!autoActive) return;
-  zAudioT = 0; zFlashT = 0;
-  setState('zcal', 'Click light switch / flashlight once…');
+  zAudioT = 0; zFlashT = 0; zSamples = []; lockedGrid = null;
+  $('time').innerHTML = fmt(0);
+  setState('zcal', 'Zero-Cal: click switch 3–5× (tap Zero-Cal to finish)');
 };
 
 function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
@@ -159,7 +165,11 @@ function setupContinuousAudio(stream) {
     if (!autoActive || pk < thr().s) return;
     const now = performance.now();
     if (mode === 'armed') start(now);
-    else if (mode === 'zcal' && !zAudioT) { zAudioT = now; checkZeroCal(); }
+    else if (mode === 'zcal' && !zAudioT) {
+      zAudioT = now;
+      if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
+      checkZeroCal();
+    }
   };
   src.connect(procNode); procNode.connect(muteGain); muteGain.connect(ctx.destination);
 }
@@ -204,18 +214,29 @@ async function arm() {
   startCal(true, true);
 }
 
+function resetZeroTriggers(msg) {
+  zAudioT = 0; zFlashT = 0; lockedGrid = null;
+  if (msg) setState('zcal', msg);
+}
+
 function checkZeroCal() {
-  if (!zAudioT || !zFlashT) return;
-  const diff = zFlashT - zAudioT;
-  if (Math.abs(diff) <= 150) {
-    setOffset(diff);
-    setState('done', 'Zero-Cal offset: ' + (diff > 0 ? '+' : '') + diff.toFixed(1) + ' ms');
-  } else {
-    setState('cooldown', 'Zero-Cal out of range (' + diff.toFixed(0) + ' ms)');
+  if (!zAudioT && !zFlashT) return;
+  if (!zAudioT || !zFlashT) {
+    setState('zcal', zFlashT ? 'Light detected — waiting for click…' : 'Click detected — waiting for light…');
+    return;
   }
-  zAudioT = 0; zFlashT = 0;
-  cooldownUntil = performance.now() + 300;
-  mode = 'cooldown';
+  const diff = zFlashT - zAudioT;
+  $('time').innerHTML = fmt(Math.abs(diff));
+  if (Math.abs(diff) <= 250) {
+    zSamples.push(diff);
+    const best = zSamples.reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a, zSamples[0]);
+    setOffset(best);
+    try { navigator.vibrate && navigator.vibrate(50); } catch (e) {}
+    zAudioT = 0; zFlashT = 0; lockedGrid = null;
+    setState('zcal', 'Sample #' + zSamples.length + ': ' + diff.toFixed(1) + ' ms (best: ' + best.toFixed(1) + ' ms)');
+  } else {
+    resetZeroTriggers('Ignored (' + diff.toFixed(0) + ' ms > 250 ms) — still listening…');
+  }
 }
 
 function camStep(frameTime) {
@@ -223,7 +244,7 @@ function camStep(frameTime) {
   const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
   c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
   const d = c2.getImageData(0, 0, 4, 3).data;
-  const ref = (mode === 'running' && lockedGrid) ? lockedGrid : baseGrid;
+  const ref = ((mode === 'running' || mode === 'zcal') && lockedGrid) ? lockedGrid : baseGrid;
   let maxJ = 0, sr = 0, sg = 0, sb = 0;
   const cur = new Float32Array(12);
   for (let i = 0; i < 12; i++) {
@@ -240,10 +261,14 @@ function camStep(frameTime) {
   if (autoActive && maxJ >= thr().f) {
     const ft = frameTime || performance.now();
     if (mode === 'running') finish(ft);
-    else if (mode === 'zcal' && !zFlashT) { zFlashT = ft; checkZeroCal(); }
+    else if (mode === 'zcal' && !zFlashT) {
+      zFlashT = ft;
+      if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
+      checkZeroCal();
+    }
   }
   if (!baseGrid) baseGrid = cur;
-  else if (mode === 'armed' || mode === 'idle' || mode === 'cal') {
+  else if (mode === 'armed' || mode === 'idle' || mode === 'cal' || (mode === 'zcal' && !lockedGrid)) {
     for (let i = 0; i < 12; i++) baseGrid[i] = baseGrid[i] * 0.85 + cur[i] * 0.15;
   }
   pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')';
@@ -268,6 +293,9 @@ function loop() {
       }
       updUI();
       setState('armed', 'Listening for sound…');
+    } else if (mode === 'zcal' && (zAudioT || zFlashT)) {
+      const firstT = zAudioT || zFlashT;
+      if (now - firstT > ZCAL_TIMEOUT_MS) resetZeroTriggers('Timeout (>3000 ms) — still listening…');
     } else if (mode === 'cooldown' && now >= cooldownUntil && lastJump <= thr().f * 0.5) {
       setState('armed', 'Listening for sound…');
     } else if (mode === 'running') {
@@ -328,3 +356,4 @@ $('reset').onclick = () => {
   if (autoActive) startCal(true, true);
   else setState('idle', 'Ready');
 };
+
