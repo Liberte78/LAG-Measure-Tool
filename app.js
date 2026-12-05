@@ -212,25 +212,17 @@ async function arm() {
     if ($('err')) { $('err').style.display = 'block'; $('err').textContent = lastErr.trim() || 'Permission denied'; }
     setState('idle', 'Start failed'); return;
   }
-  autoActive = true; if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
+    autoActive = true; if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
   baseGrid = null; lockedGrid = null; if ($('time')) $('time').innerHTML = fmt(0);
   if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
-  if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
-    rvfcOn = true;
-    const cb = (now, meta) => {
-      if (lastFrameTs > 0 && now > lastFrameTs) {
-        const instFps = 1000 / (now - lastFrameTs);
-        measuredFps = measuredFps ? measuredFps * 0.85 + instFps * 0.15 : instFps;
-        if ($('fpsInfo')) $('fpsInfo').textContent = '~' + Math.round(measuredFps) + ' fps (' + (1000 / measuredFps).toFixed(1) + ' ms/f)';
-      }
-      lastFrameTs = now;
-      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
-      video.requestVideoFrameCallback(cb);
-    };
-    video.requestVideoFrameCallback(cb);
+  if (!camOk) {
+    try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' CAM: ' + (e.name || e.message); }
   }
-  setState('armed', 'Listening for sound…');
-}
+  if (!procNode || !camOk) {
+    autoActive = false; if (b) { b.textContent = 'Start test'; b.classList.add('p'); }
+    if ($('err')) { $('err').style.display = 'block'; $('err').textContent = lastErr.trim() || 'Permission denied'; }
+    setState('idle', 'Start failed'); return;
+  }
 
 function findConsistentTriple(arr) {
   if (arr.length < 3) return null;
