@@ -3,10 +3,11 @@ window.onerror = (m, u, l) => {
   if (e) { e.style.display = 'block'; e.textContent = 'JS Error (line ' + l + '): ' + m; }
 };
 const $ = id => document.getElementById(id);
-const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
+const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+const video = $('vid'), pv = $('pv'), pc = pv ? pv.getContext('2d') : null;
 const cv = document.createElement('canvas'); cv.width = 4; cv.height = 3;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
-const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_PAIR_MS = 300;
+const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_PAIR_MS = 450;
 
 let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, baseGrid = null, lockedGrid = null,
@@ -16,36 +17,43 @@ let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = fals
     zAudioT = 0, zFlashT = 0, zSamples = [], zArmAfter = 0, zState = null, zBaseLum = null, zPrevOffset = 0;
 
 function getOffset() {
-  const v = parseFloat($('calOffset').value);
+  const el = $('calOffset');
+  const v = el ? parseFloat(el.value) : 0;
   return isNaN(v) ? 0 : v;
 }
 function setOffset(v) {
   const clean = Math.round(v * 10) / 10;
-  $('calOffset').value = clean;
-  $('calBadge').textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
+  if ($('calOffset')) $('calOffset').value = clean;
+  if ($('calBadge')) $('calBadge').textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
 }
-$('calOffset').addEventListener('input', () => setOffset(getOffset()));
-$('calMinus').onclick = () => setOffset(getOffset() - 1);
-$('calPlus').onclick = () => setOffset(getOffset() + 1);
-$('calZero').onclick = () => { setOffset(0); zSamples = []; $('zPrompt').style.display = 'none'; };
+on('calOffset', 'input', () => setOffset(getOffset()));
+on('calMinus', 'click', () => setOffset(getOffset() - 1));
+on('calPlus', 'click', () => setOffset(getOffset() + 1));
+on('calZero', 'click', () => { setOffset(0); zSamples = []; if ($('zPrompt')) $('zPrompt').style.display = 'none'; });
 
 function setZeroUI(active) {
   const b = $('zeroCalBtn'), c = $('zcalCard');
-  b.classList.toggle('active60', active);
-  b.classList.toggle('on', !active);
-  b.textContent = active ? 'Cancel Zero-Cal' : 'Zero-Cal';
-  c.classList.toggle('cal-on', active);
+  if (b) {
+    b.classList.toggle('active60', active);
+    b.classList.toggle('on', !active);
+    b.textContent = active ? 'Cancel Zero-Cal' : 'Zero-Cal';
+  }
+  if (c) c.classList.toggle('cal-on', active);
 }
 
 function setState(m, txt) {
-  mode = m; const s = $('state'); s.textContent = txt;
-  s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : (m === 'cal' || m === 'zcal') ? 'cal' : '';
+  mode = m; const s = $('state');
+  if (s) {
+    s.textContent = txt;
+    s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : (m === 'cal' || m === 'zcal') ? 'cal' : '';
+  }
   setZeroUI(m === 'zcal');
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
 
 function thr() {
-  const sSens = +$('sthr').value, fSens = +$('fthr').value;
+  const sSens = $('sthr') ? +$('sthr').value : 80;
+  const fSens = $('fthr') ? +$('fthr').value : 78;
   const sThresh = ((101 - sSens) / 100) * 0.5;
   const fThresh = Math.max(2, Math.round((101 - fSens) * 0.8));
   return { s: sThresh, f: fThresh, sSens, fSens };
@@ -53,16 +61,14 @@ function thr() {
 
 function updUI() {
   const t = thr();
-  $('st').style.left = (t.s / 0.5 * 100) + '%';
-  $('ft').style.left = Math.min(100, t.f / 80 * 100) + '%';
-  $('sv').textContent = t.sSens + '%';
-  $('fv').textContent = t.fSens + '%';
+  if ($('st')) $('st').style.left = (t.s / 0.5 * 100) + '%';
+  if ($('ft')) $('ft').style.left = Math.min(100, t.f / 80 * 100) + '%';
+  if ($('sv')) $('sv').textContent = t.sSens + '%';
+  if ($('fv')) $('fv').textContent = t.fSens + '%';
 }
-['sthr', 'fthr'].forEach(id => $(id).addEventListener('input', updUI));
+['sthr', 'fthr'].forEach(id => on(id, 'input', updUI));
 updUI();
 
-function startCal(mic, flash) {
-  if (!autoActive) return;
   calMicWanted = mic; calFlashWanted = flash;
   calMicMax = 0; calJumpMax = 0;
   calUntil = performance.now() + 450;
