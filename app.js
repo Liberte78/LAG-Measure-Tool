@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const video = $('vid'), pv = $('pv'), pc = pv.getContext('2d');
 const cv = document.createElement('canvas'); cv.width = 4; cv.height = 3;
 const c2 = cv.getContext('2d', { willReadFrequently: true });
-const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_TIMEOUT_MS = 3000;
+const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_PAIR_MS = 250;
 
 let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = false,
     mode = 'idle', t0 = 0, cooldownUntil = 0, baseGrid = null, lockedGrid = null,
@@ -27,11 +27,20 @@ function setOffset(v) {
 $('calOffset').addEventListener('input', () => setOffset(getOffset()));
 $('calMinus').onclick = () => setOffset(getOffset() - 1);
 $('calPlus').onclick = () => setOffset(getOffset() + 1);
-$('calZero').onclick = () => setOffset(0);
+$('calZero').onclick = () => { setOffset(0); zSamples = []; };
+
+function setZeroUI(active) {
+  const b = $('zeroCalBtn'), c = $('zcalCard');
+  b.classList.toggle('active60', active);
+  b.classList.toggle('on', !active);
+  b.textContent = active ? 'Finish Zero-Cal' : 'Start Zero-Cal';
+  c.classList.toggle('cal-on', active);
+}
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
   s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : (m === 'cal' || m === 'zcal') ? 'cal' : '';
+  setZeroUI(m === 'zcal');
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
 
@@ -65,6 +74,7 @@ $('autoFlashBtn').onclick = () => { if (!autoActive) { calFlashWanted = true; ar
 $('zeroCalBtn').onclick = async () => {
   if (mode === 'zcal') {
     zAudioT = 0; zFlashT = 0; lockedGrid = null;
+    $('zcalNote').textContent = 'Toggle light switch on/off 3–5× to measure phone A/V offset.';
     setState('armed', 'Zero-Cal locked: ' + (getOffset() > 0 ? '+' : '') + getOffset().toFixed(1) + ' ms');
     return;
   }
@@ -73,7 +83,8 @@ $('zeroCalBtn').onclick = async () => {
   zAudioT = 0; zFlashT = 0; zSamples = []; lockedGrid = null;
   zArmAfter = performance.now() + 600;
   $('time').innerHTML = fmt(0);
-  setState('zcal', 'Zero-Cal: click physical switch 3–5×…');
+  $('zcalNote').textContent = 'CALIBRATING: Flip switch on/off (click + light change within 250 ms).';
+  setState('zcal', 'ZERO-CAL ACTIVE: Flip light switch…');
 };
 
 function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
@@ -113,7 +124,7 @@ async function applyExposure() {
   const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
   $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
   const expConstraint = m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
-  if (m !== 'auto' && caps.iso) expConstraint.iso = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * 0.85);
+  if (m !== 'auto' && caps.iso) expConstraint.iso = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * 0.45);
   try {
     await vtrack.applyConstraints({ advanced: [Object.assign(advLocks, expConstraint)] });
     const st = vtrack.getSettings();
@@ -168,7 +179,6 @@ function setupContinuousAudio(stream) {
     if (mode === 'armed') start(now);
     else if (mode === 'zcal' && now >= zArmAfter && !zAudioT) {
       zAudioT = now;
-      if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
       checkZeroCal();
     }
   };
@@ -215,29 +225,25 @@ async function arm(skipCal) {
   if (!skipCal) startCal(true, true);
 }
 
-function resetZeroTriggers(msg) {
-  zAudioT = 0; zFlashT = 0; lockedGrid = null;
-  if (msg) setState('zcal', msg);
-}
-
 function checkZeroCal() {
   if (!zAudioT && !zFlashT) return;
   if (!zAudioT || !zFlashT) {
-    setState('zcal', zFlashT ? 'Light detected — waiting for click…' : 'Click detected — waiting for light…');
+    setState('zcal', zFlashT ? 'ZERO-CAL: Light edge — waiting for click…' : 'ZERO-CAL: Click — waiting for light edge…');
     return;
   }
   const diff = zFlashT - zAudioT;
   $('time').innerHTML = fmt(Math.abs(diff));
-  if (Math.abs(diff) <= 250) {
+  if (Math.abs(diff) <= ZCAL_PAIR_MS) {
     zSamples.push(diff);
     const best = zSamples.reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a, zSamples[0]);
     setOffset(best);
     try { navigator.vibrate && navigator.vibrate(50); } catch (e) {}
-    zAudioT = 0; zFlashT = 0; lockedGrid = null;
-    zArmAfter = performance.now() + 250;
-    setState('zcal', 'Sample #' + zSamples.length + ': ' + diff.toFixed(1) + ' ms (best: ' + best.toFixed(1) + ' ms)');
+    zAudioT = 0; zFlashT = 0;
+    zArmAfter = performance.now() + 350;
+    setState('zcal', 'ZERO-CAL #' + zSamples.length + ': ' + (diff > 0 ? '+' : '') + diff.toFixed(1) + ' ms (best: ' + best.toFixed(1) + ' ms)');
   } else {
-    resetZeroTriggers('Ignored (' + diff.toFixed(0) + ' ms > 250 ms) — still listening…');
+    zAudioT = 0; zFlashT = 0;
+    setState('zcal', 'ZERO-CAL: Unpaired (>250 ms) — flip switch again…');
   }
 }
 
@@ -246,31 +252,37 @@ function camStep(frameTime) {
   const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
   c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
   const d = c2.getImageData(0, 0, 4, 3).data;
-  const ref = ((mode === 'running' || mode === 'zcal') && lockedGrid) ? lockedGrid : baseGrid;
-  let maxJ = 0, sr = 0, sg = 0, sb = 0;
+  const ref = (mode === 'running' && lockedGrid) ? lockedGrid : baseGrid;
+  let j1 = 0, j2 = 0, j3 = 0, sr = 0, sg = 0, sb = 0;
   const cur = new Float32Array(12);
   for (let i = 0; i < 12; i++) {
     const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
     sr += r; sg += g; sb += b;
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     cur[i] = lum;
-    if (ref) { const j = Math.abs(lum - ref[i]); if (j > maxJ) maxJ = j; }
+    if (ref) {
+      const j = Math.abs(lum - ref[i]);
+      if (j > j1) { j3 = j2; j2 = j1; j1 = j; }
+      else if (j > j2) { j3 = j2; j2 = j; }
+      else if (j > j3) { j3 = j; }
+    }
   }
-  lastJump = maxJ;
-  $('fl').style.width = Math.min(100, maxJ / 80 * 100) + '%';
+  const jumpScore = ref ? (j1 + j2 + j3) / 3 : 0;
+  lastJump = jumpScore;
+  $('fl').style.width = Math.min(100, jumpScore / 80 * 100) + '%';
 
-  if (mode === 'cal' && maxJ > calJumpMax) calJumpMax = maxJ;
-  if (autoActive && maxJ >= thr().f) {
+  if (mode === 'cal' && jumpScore > calJumpMax) calJumpMax = jumpScore;
+  if (autoActive && jumpScore >= thr().f) {
     const ft = frameTime || performance.now();
     if (mode === 'running') finish(ft);
     else if (mode === 'zcal' && ft >= zArmAfter && !zFlashT) {
       zFlashT = ft;
-      if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
+      baseGrid = cur;
       checkZeroCal();
     }
   }
   if (!baseGrid) baseGrid = cur;
-  else if (mode === 'armed' || mode === 'idle' || mode === 'cal' || (mode === 'zcal' && !lockedGrid)) {
+  else if (mode === 'armed' || mode === 'idle' || mode === 'cal' || mode === 'zcal') {
     for (let i = 0; i < 12; i++) baseGrid[i] = baseGrid[i] * 0.85 + cur[i] * 0.15;
   }
   pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')';
@@ -290,14 +302,17 @@ function loop() {
         $('sthr').value = Math.min(98, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
       }
       if (calFlashWanted) {
-        const targetF = Math.min(75, Math.max(5, Math.round(calJumpMax * 2.2 + 5)));
-        $('fthr').value = Math.min(98, Math.max(10, Math.round(101 - targetF / 0.8)));
+        const targetF = Math.min(75, Math.max(8, Math.round(calJumpMax * 2.8 + 10)));
+        $('fthr').value = Math.min(96, Math.max(10, Math.round(101 - targetF / 0.8)));
       }
       updUI();
       setState('armed', 'Listening for sound…');
     } else if (mode === 'zcal' && (zAudioT || zFlashT)) {
       const firstT = zAudioT || zFlashT;
-      if (now - firstT > ZCAL_TIMEOUT_MS) resetZeroTriggers('Timeout (>3000 ms) — still listening…');
+      if (now - firstT > ZCAL_PAIR_MS) {
+        zAudioT = 0; zFlashT = 0;
+        setState('zcal', 'ZERO-CAL: Waiting for switch click + light…');
+      }
     } else if (mode === 'cooldown' && now >= cooldownUntil && lastJump <= thr().f * 0.5) {
       setState('armed', 'Listening for sound…');
     } else if (mode === 'running') {
@@ -356,6 +371,3 @@ $('autoBtn').onclick = () => arm(false);
 $('reset').onclick = () => {
   results = []; baseGrid = null; lockedGrid = null; renderHist(); $('time').innerHTML = fmt(0);
   if (autoActive) startCal(true, true);
-  else setState('idle', 'Ready');
-};
-
