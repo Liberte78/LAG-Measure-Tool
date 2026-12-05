@@ -15,11 +15,12 @@ main{max-width:520px;margin:0 auto;padding:14px 12px 32px}
 .hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .sub{font-size:12px;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;transition:border-color .2s}
+.card.cal-on{border-color:var(--ac2);box-shadow:0 0 0 1px var(--ac2)}
 #time{font-size:clamp(42px,14vw,68px);font-variant-numeric:tabular-nums;font-weight:700;text-align:center;letter-spacing:-1px;line-height:1.05}
 #time small{font-size:.34em;color:var(--mut);font-weight:400}
 .sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-size:13px}
-#state{color:var(--mut);font-weight:500}
+#state{color:var(--mut);font-weight:600}
 #state.run{color:var(--ac)}#state.done{color:var(--ok)}#state.cal{color:var(--ac2)}
 #lastPill{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
 #err{display:none;text-align:center;color:#ff4d6d;background:rgba(255,77,109,.12);padding:8px;border-radius:8px;margin-top:8px;font-size:12px}
@@ -28,17 +29,17 @@ h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,va
 .stat span{display:block;font-size:11px;color:var(--mut)}
 .stat strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ok)}
 .stat:first-child strong{color:var(--ac2)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
-button,select{flex:1;min-width:100px;min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+button,select{flex:1;min-width:90px;min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
 button.p{background:linear-gradient(135deg,var(--ac),#ff7b54);border:0;color:#fff}
 button.active60{background:var(--ac2);border-color:var(--ac2);color:#0b1318}
-button.mini{flex:0 0 auto;min-width:auto;min-height:30px;padding:4px 10px;font-size:12px;border-radius:7px}
+button.mini{flex:0 0 auto;min-width:38px;min-height:36px;padding:4px 10px;font-size:12px;border-radius:8px}
 button.mini.on{border-color:var(--ac2);color:var(--ac2)}
 select{width:100%;margin-top:4px}
 .shead{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:10px 0 4px}
 input[type=range]{width:100%;flex:1;accent-color:var(--ac)}
-input[type=number]{width:76px;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;text-align:center}
+input[type=number]{width:68px;min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-align:center}
 .meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:4px}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--ac2),var(--ac))}
 .meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
@@ -54,9 +55,10 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.93</span></h1>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.94</span></h1>
   <span class="sub">0–300 ms · 400 ms reset</span>
 </div>
+
 <div class="card">
   <div id="time">0.000<small> s</small></div>
   <div class="sbar">
@@ -77,19 +79,19 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="zcalCard">
   <div class="shead" style="margin-top:0">
     <strong>Zero-Lag Calibration</strong>
-    <span class="note" id="calBadge" style="margin:0;color:var(--ac2)">0.0 ms</span>
+    <span class="note" id="calBadge" style="margin:0;color:var(--ac2);font-weight:600">0.0 ms</span>
   </div>
-  <div class="row" style="margin-top:6px">
-    <button type="button" class="mini on" id="zeroCalBtn">Zero-Cal (Light Switch)</button>
-    <button type="button" class="mini" id="calMinus">−1 ms</button>
+  <div class="row" style="margin-top:8px;flex-wrap:nowrap">
+    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Start Zero-Cal</button>
+    <button type="button" class="mini" id="calMinus">−1</button>
     <input type="number" id="calOffset" step="0.5" value="0">
-    <button type="button" class="mini" id="calPlus">+1 ms</button>
+    <button type="button" class="mini" id="calPlus">+1</button>
     <button type="button" class="mini" id="calZero">0</button>
   </div>
-  <p class="note">Click light switch 3–5× to measure phone A/V offset (tap Zero-Cal again to lock).</p>
+  <p class="note" id="zcalNote">Toggle light switch on/off 3–5× to measure phone A/V offset.</p>
 </div>
 
 <div class="card">
@@ -135,8 +137,8 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 </div>
 
 <a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.93</p>
+<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.94</p>
 </main>
-<script src="app.js?v=0.93"></script>
+<script src="app.js?v=0.94"></script>
 </body>
 </html>
