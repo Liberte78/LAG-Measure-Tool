@@ -29,16 +29,16 @@ h1{font-size:17px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,va
 .stat strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;margin-top:1px;color:var(--ok)}
 .stat:first-child strong{color:var(--ac2)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
-button,select{flex:1;min-width:100px;min-height:38px;padding:6px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:14px;touch-action:manipulation}
+button,select{flex:1;min-width:90px;min-height:38px;padding:6px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:14px;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
 button.p{background:linear-gradient(135deg,var(--ac),#ff7b54);border:0;color:#fff}
 button.active60{background:var(--ac2);border-color:var(--ac2);color:#0b1318}
-button.mini{flex:0 0 auto;min-width:auto;min-height:24px;padding:2px 9px;font-size:11px;border-radius:6px}
+button.mini{flex:0 0 auto;min-width:auto;min-height:26px;padding:2px 9px;font-size:11px;border-radius:6px}
 button.mini.on{border-color:var(--ac2);color:var(--ac2)}
 select{width:100%;margin-top:4px}
 .shead{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:8px 0 3px}
 input[type=range]{width:100%;flex:1;accent-color:var(--ac);margin:2px 0}
-input[type=number]{width:72px;min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums}
+input[type=number]{width:74px;min-height:34px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;text-align:center}
 .meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:2px}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--ac2),var(--ac))}
 .meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
@@ -46,6 +46,8 @@ input[type=number]{width:72px;min-height:34px;padding:4px 8px;border-radius:8px;
 .pvw{position:relative;width:80px;height:60px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
 #pv{width:100%;height:100%;display:block}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+details summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ac2);list-style:none;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
 ol{margin:4px 0 0;padding-left:20px;font-variant-numeric:tabular-nums;font-size:12px;max-height:130px;overflow-y:auto}
 .note{font-size:11px;color:var(--mut);margin:4px 0 0}
 a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:13px}
@@ -115,10 +117,24 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-ra
   <input type="range" id="fthr" min="1" max="100" value="84">
 </div>
 
+<details class="card" id="calBox">
+  <summary><span>Hardware Offset Calibration</span><span id="calBadge" class="note" style="margin:0">0.0 ms</span></summary>
+  <p class="note">Click a noisy light switch or flashlight once to measure your phone's A/V offset (0 ms physical lag).</p>
+  <div class="row">
+    <button type="button" id="zeroCalBtn">Measure 0-Lag Switch</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button type="button" class="mini" id="calMinus" style="min-height:34px;padding:0 12px">-1 ms</button>
+    <input type="number" id="calOffset" step="0.5" value="0" style="flex:1">
+    <button type="button" class="mini" id="calPlus" style="min-height:34px;padding:0 12px">+1 ms</button>
+    <button type="button" class="mini" id="calZero" style="min-height:34px;padding:0 10px">0</button>
+  </div>
+</details>
+
 <div class="card">
   <div class="shead" style="margin-top:0"><strong>Measurements (&lt;300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
   <ol id="hist"></ol>
-  <p class="note" id="empty">No measurements yet (~15–25 ms mobile baseline offset).</p>
+  <p class="note" id="empty">No measurements yet.</p>
 </div>
 
 <div class="card">
