@@ -1,0 +1,138 @@
+async function arm() {
+  const b = $('autoBtn');
+  if (S.autoActive && S.mode !== 'zcal' && S.mode !== 'zhold') {
+    S.autoActive = false;
+    if (b) { b.textContent = 'Start test'; b.classList.add('p'); }
+    setState('idle', 'Stopped');
+    return;
+  }
+  S.lastErr = '';
+  if ($('err')) $('err').style.display = 'none';
+  setState('idle', 'Starting sensors…');
+  if (!S.ctx) S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  try { await S.ctx.resume(); } catch (e) {}
+  if (!S.procNode) {
+    try { setupContinuousAudio(await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })); }
+    catch (e) { S.procNode = null; S.lastErr = 'MIC: ' + (e.name || e.message); }
+  }
+  S.autoActive = true;
+  if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
+  S.baseGrid = null; S.lockedGrid = null;
+  if ($('time')) $('time').innerHTML = fmt(0);
+  if (!S.loopOn) { S.loopOn = true; requestAnimationFrame(loop); }
+  if (!S.camOk) {
+    try { await startCameraStream(); }
+    catch (e) { S.camOk = false; S.lastErr += ' CAM: ' + (e.name || e.message); }
+  }
+  if (!S.procNode || !S.camOk) {
+    S.autoActive = false;
+    if (b) { b.textContent = 'Start test'; b.classList.add('p'); }
+    if ($('err')) { $('err').style.display = 'block'; $('err').textContent = S.lastErr.trim() || 'Permission denied'; }
+    setState('idle', 'Start failed');
+    return;
+  }
+  if (S.camOk && !S.rvfcOn && 'requestVideoFrameCallback' in video) {
+    S.rvfcOn = true;
+    const cb = (now, meta) => {
+      if (S.lastFrameTs > 0 && now > S.lastFrameTs) {
+        const instFps = 1000 / (now - S.lastFrameTs);
+        S.measuredFps = S.measuredFps ? S.measuredFps * 0.85 + instFps * 0.15 : instFps;
+        if ($('fpsInfo')) $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)';
+      }
+      S.lastFrameTs = now;
+      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
+      video.requestVideoFrameCallback(cb);
+    };
+    video.requestVideoFrameCallback(cb);
+  }
+  setState('armed', 'Listening for sound…');
+}
+
+function camStep(frameTime) {
+  if (!S.camOk || video.readyState < 2) return;
+  const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
+  c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
+  const d = c2.getImageData(0, 0, 4, 3).data;
+  const ref = (S.mode === 'running' && S.lockedGrid) ? S.lockedGrid : S.baseGrid;
+  let j1 = 0, j2 = 0, j3 = 0, sr = 0, sg = 0, sb = 0, sumLum = 0;
+  const cur = new Float32Array(12);
+  for (let i = 0; i < 12; i++) {
+    const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+    sr += r; sg += g; sb += b;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    cur[i] = lum; sumLum += lum;
+    if (ref) {
+      const j = Math.abs(lum - ref[i]);
+      if (j > j1) { j3 = j2; j2 = j1; j1 = j; }
+      else if (j > j2) { j3 = j2; j2 = j; }
+      else if (j > j3) { j3 = j; }
+    }
+  }
+  const avgLum = sumLum / 12, jumpScore = ref ? (j1 + j2 + j3) / 3 : 0;
+  S.lastJump = jumpScore;
+  if (S.mode === 'armed' || S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + jumpScore * 0.08;
+  if ($('fl')) $('fl').style.width = Math.min(100, jumpScore / 80 * 100) + '%';
+
+  const ft = frameTime || performance.now();
+  if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum);
+  else if (S.autoActive && S.mode === 'running' && jumpScore >= thr().f) finish(ft);
+
+  if (!S.baseGrid) S.baseGrid = cur;
+  else if (S.mode === 'armed' || S.mode === 'idle' || S.mode === 'zcal' || S.mode === 'cooldown') {
+    for (let i = 0; i < 12; i++) S.baseGrid[i] = S.baseGrid[i] * 0.82 + cur[i] * 0.18;
+  }
+  if (pc) { pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')'; pc.fillRect(0, 0, 88, 66); }
+}
+
+function loop() {
+  const now = performance.now();
+  if ($('sl')) $('sl').style.width = Math.min(100, S.audioPeakHold / 0.5 * 100) + '%';
+  S.audioPeakHold *= 0.65;
+  if (!S.rvfcOn) camStep(now);
+
+  if (S.autoActive && (S.mode === 'armed' || S.mode === 'idle') && now - S.lastAdaptTs > 1500) {
+    S.lastAdaptTs = now;
+    if (now > S.manualMicUntil && $('sthr')) {
+      const targetS = Math.min(0.45, Math.max(0.025, S.micFloor * 2.2 + 0.015));
+      $('sthr').value = Math.min(97, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
+    }
+    if (now > S.manualFlashUntil && $('fthr')) {
+      const targetF = Math.min(72, Math.max(8, Math.round(S.lumFloor * 2.4 + 8)));
+      $('fthr').value = Math.min(95, Math.max(10, Math.round(101 - targetF / 0.8)));
+    }
+  }
+  updUI();
+
+  if (S.autoActive) {
+    if (S.mode === 'cooldown' && now >= S.cooldownUntil) setState('armed', 'Listening for sound…');
+    else if (S.mode === 'running') {
+      const elapsed = Math.max(0, (now - S.t0) - getOffset());
+      if ($('time')) $('time').innerHTML = fmt(elapsed);
+      if (now - S.t0 > TIMEOUT_MS) { if ($('time')) $('time').innerHTML = fmt(0); S.cooldownUntil = now + 150; setState('cooldown', 'No flash (>400 ms) — reset'); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+function start(now) { S.t0 = now || performance.now(); S.lockedGrid = S.baseGrid ? new Float32Array(S.baseGrid) : null; setState('running', 'Sound! Waiting for flash…'); }
+
+function finish(now) {
+  const raw = (now || performance.now()) - S.t0;
+  const dt = Math.max(0, raw - getOffset());
+  if ($('time')) $('time').innerHTML = fmt(dt);
+  S.cooldownUntil = performance.now() + 180;
+  if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
+    setState('done', 'Hit: ' + dt.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    S.results.push(dt); renderHist();
+  } else { setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms)'); }
+  S.mode = 'cooldown';
+}
+
+on('autoBtn', 'click', arm);
+on('reset', 'click', () => {
+  S.results = []; S.baseGrid = null; S.lockedGrid = null; renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
+  setState(S.autoActive ? 'armed' : 'idle', S.autoActive ? 'Counter reset — listening…' : 'Ready');
+});
+setState('idle', 'Ready');
+updUI();
