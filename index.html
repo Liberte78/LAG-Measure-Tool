@@ -58,13 +58,13 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.97</span></h1>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.98</span></h1>
   <span class="sub">0–300 ms · 400 ms reset</span>
 </div>
 
 <div class="card">
   <div id="time">0.000<small> s</small></div>
-  <div class="sbar"><div id="state">Ready</div><div id="lastPill">Last: —</div></div>
+  <div class="sbar"><div id="state">Waiting for JS…</div><div id="lastPill">Last: —</div></div>
   <div id="err"></div>
   <div class="stats">
     <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>
@@ -98,61 +98,3 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
   </div>
   <p class="note" id="zcalNote">Subtracted from measured lag. Flip light switch ON/OFF 3× to auto-calibrate.</p>
 </div>
-
-<div class="card">
-  <div class="camgrid">
-    <div class="pvw"><canvas id="pv" width="88" height="66"></canvas></div>
-    <div>
-      <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
-      <p class="note" id="fpsInfo">Rate shown after start.</p>
-    </div>
-  </div>
-  <video id="vid" playsinline muted></video>
-</div>
-
-<div class="card">
-  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><span class="note" id="sbg" style="margin:0">Floor: —</span></div>
-  <div class="meter"><em id="sb"></em><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="80">
-  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><span class="note" id="fbg" style="margin:0">Floor: —</span></div>
-  <div class="meter"><em id="fb"></em><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="1" max="100" value="78">
-</div>
-
-<div class="card">
-  <div class="shead" style="margin-top:0"><strong>Shutter Speed &amp; ISO</strong><span class="note" id="expv" style="margin:0"></span></div>
-  <div class="row" style="margin-top:4px">
-    <select id="expmode">
-      <option value="min">Shortest (1.5 ms)</option>
-      <option value="manual">Manual (max 40 ms)</option>
-      <option value="auto">Automatic</option>
-    </select>
-    <select id="isomode">
-      <option value="0.45">ISO: Medium (45%)</option>
-      <option value="0.20">ISO: Low (20%)</option>
-      <option value="0.75">ISO: High (75%)</option>
-      <option value="1.00">ISO: Max (100%)</option>
-      <option value="auto">ISO: Auto</option>
-    </select>
-  </div>
-  <div id="exprow" style="display:none">
-    <div class="row" style="margin-top:8px">
-      <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
-      <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
-    </div>
-  </div>
-  <p class="note" id="expinfo">Configures on start.</p>
-</div>
-
-<div class="card">
-  <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
-  <ol id="hist"></ol>
-  <p class="note" id="empty">No measurements yet.</p>
-</div>
-
-<a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.97</p>
-</main>
-<script src="app.js?v=0.98"></script>
-</body>
-</html>
