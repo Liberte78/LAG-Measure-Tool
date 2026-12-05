@@ -1,0 +1,100 @@
+const video = $('vid'), pv = $('pv'), pc = pv ? pv.getContext('2d') : null;
+const cv = document.createElement('canvas'); cv.width = 4; cv.height = 3;
+const c2 = cv.getContext('2d', { willReadFrequently: true });
+
+function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
+
+async function applyExposure() {
+  const info = $('expinfo'), m = $('expmode') ? $('expmode').value : 'min';
+  const isoSel = $('isomode') ? $('isomode').value : '0.45';
+  if ($('exprow')) $('exprow').style.display = m === 'manual' ? 'block' : 'none';
+  if ($('expNum') && $('expv')) $('expv').textContent = clampExpMs($('expNum').value).toFixed(1) + ' ms';
+  if (!S.vtrack) return;
+  let caps = {};
+  try { caps = S.vtrack.getCapabilities ? S.vtrack.getCapabilities() : {}; } catch (e) {}
+  try { await S.vtrack.applyConstraints({ frameRate: S.lock60 ? { min: 55, ideal: 60 } : { ideal: 60 } }); }
+  catch (e) { try { await S.vtrack.applyConstraints({ frameRate: { ideal: 60 } }); } catch (e2) {} }
+  const advLocks = {};
+  if ((caps.focusMode || []).includes('manual')) advLocks.focusMode = 'manual';
+  else if ((caps.focusMode || []).includes('single-shot')) advLocks.focusMode = 'single-shot';
+  if ((caps.whiteBalanceMode || []).includes('manual')) advLocks.whiteBalanceMode = 'manual';
+  const okManual = caps.exposureTime && (caps.exposureMode || []).includes('manual');
+  if (!okManual) {
+    S.expCaps = null; if ($('exprow')) $('exprow').style.display = 'none';
+    if (caps.exposureCompensation) advLocks.exposureCompensation = caps.exposureCompensation.min;
+    try { if (Object.keys(advLocks).length) await S.vtrack.applyConstraints({ advanced: [advLocks] }); } catch (e) {}
+    const st = S.vtrack.getSettings ? S.vtrack.getSettings() : {};
+    if (info) info.textContent = 'Manual shutter N/A (min EV' + (st.frameRate ? ', ' + Math.round(st.frameRate) + ' fps' : '') + ').';
+    return;
+  }
+  const et = caps.exposureTime, sl = $('exp'), num = $('expNum');
+  const minMs = Math.min(40, Math.max(0.5, et.min / 10)), maxMs = Math.max(minMs, Math.min(40, et.max / 10));
+  if (!S.expCaps) {
+    sl.min = minMs; sl.max = maxMs; sl.step = 0.5;
+    if (num) { num.min = minMs; num.max = maxMs; num.step = 0.5; }
+    const v0 = Math.min(maxMs, Math.max(minMs, 8)); sl.value = v0; if (num) num.value = v0;
+  }
+  S.expCaps = et;
+  const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
+  const safeMin = Math.min(et.max, Math.max(et.min, 15));
+  const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
+  if ($('expv')) $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
+  const expConstraint = m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
+  const safeApply = c => Promise.race([S.vtrack.applyConstraints({ advanced: [c] }), new Promise((_, rej) => setTimeout(() => rej(new Error('Driver timeout')), 1500))]);
+  try {
+    await safeApply(Object.assign(advLocks, expConstraint));
+    if (caps.iso && isoSel !== 'auto') {
+      const ratio = parseFloat(isoSel);
+      if (!isNaN(ratio)) { try { await safeApply({ iso: Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * ratio) }); } catch (eIso) {} }
+    }
+    const st = S.vtrack.getSettings();
+    if (info) info.textContent = 'Shutter: ' + (st.exposureTime != null ? (st.exposureTime / 10).toFixed(2) + ' ms' : 'auto')
+      + (st.iso != null ? ' · ISO ' + Math.round(st.iso) : '') + (st.frameRate ? ' · ' + Math.round(st.frameRate) + ' fps' : '');
+  } catch (e) { if (info) info.textContent = 'Exposure err: ' + (e.name || e.message); }
+}
+on('expmode', 'input', applyExposure);
+on('isomode', 'input', applyExposure);
+on('exp', 'input', () => { if ($('expNum')) $('expNum').value = $('exp').value; applyExposure(); });
+on('expNum', 'input', () => { if (+$('expNum').value > 40) $('expNum').value = 40; if ($('exp')) $('exp').value = clampExpMs($('expNum').value); applyExposure(); });
+on('expNum', 'blur', () => { const c = clampExpMs($('expNum').value); $('expNum').value = c; if ($('exp')) $('exp').value = c; applyExposure(); });
+
+function gum(c) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices (HTTPS required)'));
+  return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout (10s)')), 10000))]);
+}
+async function startCameraStream() {
+  if (S.vtrack) { try { S.vtrack.stop(); } catch (e) {} S.vtrack = null; }
+  S.lastFrameTs = 0; S.measuredFps = 0;
+  const constraints = S.lock60
+    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
+    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
+  let vs;
+  try { vs = await gum(constraints); } catch (e) { vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } }); }
+  video.srcObject = vs; await video.play();
+  S.vtrack = vs.getVideoTracks()[0]; S.camOk = true; S.expCaps = null;
+  await applyExposure();
+}
+on('fpsLockBtn', 'click', async () => {
+  S.lock60 = !S.lock60; const b = $('fpsLockBtn');
+  b.classList.toggle('active60', S.lock60);
+  b.textContent = S.lock60 ? '60 FPS Lock: ON' : 'Lock 60 FPS (320×240)';
+  if (S.camOk) { try { await startCameraStream(); } catch (e) { if ($('fpsInfo')) $('fpsInfo').textContent = 'Switch failed'; } }
+});
+
+function setupContinuousAudio(stream) {
+  const src = S.ctx.createMediaStreamSource(stream);
+  S.procNode = S.ctx.createScriptProcessor(256, 1, 1);
+  const muteGain = S.ctx.createGain(); muteGain.gain.value = 0;
+  S.procNode.onaudioprocess = (ev) => {
+    const input = ev.inputBuffer.getChannelData(0);
+    let pk = 0;
+    for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > pk) pk = a; }
+    if (pk > S.audioPeakHold) S.audioPeakHold = pk;
+    if (S.mode === 'armed' || S.mode === 'idle') S.micFloor = S.micFloor * 0.96 + pk * 0.04;
+    if (!S.autoActive || pk < thr().s) return;
+    const now = performance.now();
+    if (S.mode === 'armed') start(now);
+    else if (S.mode === 'zcal') zcalOnAudio(now);
+  };
+  src.connect(S.procNode); S.procNode.connect(muteGain); muteGain.connect(S.ctx.destination);
+}
