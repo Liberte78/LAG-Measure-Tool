@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sound → Flash Lag Stopwatch</title>
 <style>
-:root{--bg:#f8f4f7;--fg:#1b1521;--mut:#6e6178;--card:#fff;--bd:#e4d8e8;--ac:#e6397a;--ac2:#009bb5;--ok:#0ca678;
+:root{--bg:#f8f4f7;--fg:#1b1521;--mut:#6e6178;--card:#fff;--bd:#e4d8e8;--ac:#e6397a;--ac2:#009bb5;--ok:#0ca678;--bad:#e03131;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}}
-:root[data-theme="dark"]{--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d;--bad:#ff4d6d}}
+:root[data-theme="dark"]{--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d;--bad:#ff4d6d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif}
 main{max-width:520px;margin:0 auto;padding:14px 12px 32px}
@@ -23,7 +23,7 @@ h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,va
 #state{color:var(--mut);font-weight:600}
 #state.run{color:var(--ac)}#state.done{color:var(--ok)}#state.cal{color:var(--ac2)}
 #lastPill{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
-#err{display:none;text-align:center;color:#ff4d6d;background:rgba(255,77,109,.12);padding:8px;border-radius:8px;margin-top:8px;font-size:12px}
+#err{display:none;text-align:center;color:var(--bad);background:rgba(255,77,109,.12);padding:8px;border-radius:8px;margin-top:8px;font-size:12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
 .stat{border:1px solid var(--bd);border-radius:10px;padding:8px 6px;background:var(--bg);text-align:center}
 .stat span{display:block;font-size:11px;color:var(--mut)}
@@ -41,9 +41,10 @@ select{width:100%;margin-top:4px}
 .shead{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:10px 0 4px}
 input[type=range]{width:100%;flex:1;accent-color:var(--ac)}
 input[type=number]{width:68px;min-height:36px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;text-align:center}
-.meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:4px}
+.meter{height:8px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:4px}
+.meter em{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(0,229,255,.28);transition:width .25s}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--ac2),var(--ac))}
-.meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
+.meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);z-index:2}
 .camgrid{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center}
 .pvw{position:relative;width:88px;height:66px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
 #pv{width:100%;height:100%;display:block}
@@ -57,34 +58,29 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.95</span></h1>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.97</span></h1>
   <span class="sub">0–300 ms · 400 ms reset</span>
 </div>
 
 <div class="card">
   <div id="time">0.000<small> s</small></div>
-  <div class="sbar">
-    <div id="state">Ready</div>
-    <div id="lastPill">Last: —</div>
-  </div>
+  <div class="sbar"><div id="state">Ready</div><div id="lastPill">Last: —</div></div>
   <div id="err"></div>
-
   <div class="stats">
     <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>
     <div class="stat"><span id="top5Label">Top 5% Avg</span><strong id="top5Res">—</strong></div>
     <div class="stat"><span id="trimLabel">Trimmed 1%</span><strong id="trimRes">—</strong></div>
   </div>
-
   <div class="row">
     <button type="button" class="p" id="autoBtn">Start test</button>
-    <button type="button" id="reset">Reset &amp; Auto-Cal</button>
+    <button type="button" id="reset">Reset counter</button>
   </div>
 </div>
 
 <div class="card" id="zcalCard">
   <div class="shead" style="margin-top:0">
     <strong>Zero-Lag Calibration</strong>
-    <span class="note" id="calBadge" style="margin:0;color:var(--ac2);font-weight:700">0.0 ms</span>
+    <span class="note" id="calBadge" style="margin:0;font-weight:700">0.0 ms</span>
   </div>
   <div class="row" style="margin-top:8px;flex-wrap:nowrap">
     <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Zero-Cal</button>
@@ -100,7 +96,7 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
       <button type="button" class="mini" id="zRetryBtn" style="flex:1">Retry</button>
     </div>
   </div>
-  <p class="note" id="zcalNote">Measures phone camera vs mic offset using a physical light switch.</p>
+  <p class="note" id="zcalNote">Subtracted from measured lag. Flip light switch ON/OFF 3× to auto-calibrate.</p>
 </div>
 
 <div class="card">
@@ -115,12 +111,30 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 </div>
 
 <div class="card">
-  <div class="shead" style="margin-top:0"><strong>Shutter Speed</strong><span class="note" id="expv" style="margin:0"></span></div>
-  <select id="expmode">
-    <option value="min">Shortest possible (1.5 ms)</option>
-    <option value="manual">Manual (max 40 ms)</option>
-    <option value="auto">Automatic</option>
-  </select>
+  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><span class="note" id="sbg" style="margin:0">Floor: —</span></div>
+  <div class="meter"><em id="sb"></em><i id="sl"></i><b id="st"></b></div>
+  <input type="range" id="sthr" min="1" max="100" value="80">
+  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><span class="note" id="fbg" style="margin:0">Floor: —</span></div>
+  <div class="meter"><em id="fb"></em><i id="fl"></i><b id="ft"></b></div>
+  <input type="range" id="fthr" min="1" max="100" value="78">
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Shutter Speed &amp; ISO</strong><span class="note" id="expv" style="margin:0"></span></div>
+  <div class="row" style="margin-top:4px">
+    <select id="expmode">
+      <option value="min">Shortest (1.5 ms)</option>
+      <option value="manual">Manual (max 40 ms)</option>
+      <option value="auto">Automatic</option>
+    </select>
+    <select id="isomode">
+      <option value="0.45">ISO: Medium (45%)</option>
+      <option value="0.20">ISO: Low (20%)</option>
+      <option value="0.75">ISO: High (75%)</option>
+      <option value="1.00">ISO: Max (100%)</option>
+      <option value="auto">ISO: Auto</option>
+    </select>
+  </div>
   <div id="exprow" style="display:none">
     <div class="row" style="margin-top:8px">
       <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
@@ -131,23 +145,14 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 </div>
 
 <div class="card">
-  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><button type="button" class="mini on" id="autoMicBtn">Auto</button></div>
-  <div class="meter"><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="80">
-  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><button type="button" class="mini on" id="autoFlashBtn">Auto</button></div>
-  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="1" max="100" value="78">
-</div>
-
-<div class="card">
   <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
   <ol id="hist"></ol>
   <p class="note" id="empty">No measurements yet.</p>
 </div>
 
 <a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.95</p>
+<p class="note" style="text-align:center;margin-top:14px">by liberte · v0.97</p>
 </main>
-<script src="app.js?v=0.96"></script>
+<script src="app.js?v=0.97"></script>
 </body>
 </html>
