@@ -10,55 +10,52 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}}
 :root[data-theme="dark"]{--bg:#120d18;--fg:#f5eef8;--mut:#9e8fb0;--card:#1b1424;--bd:#312440;--ac:#ff4f8b;--ac2:#00e5ff;--ok:#2ee59d}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.3 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:520px;margin:0 auto;padding:10px 12px 24px}
-.hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
-h1{font-size:17px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
-.sub{font-size:11px;color:var(--mut)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-#time{font-size:clamp(38px,13vw,62px);font-variant-numeric:tabular-nums;font-weight:700;text-align:center;letter-spacing:-1px;line-height:1.02}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:520px;margin:0 auto;padding:14px 12px 32px}
+.hdr{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+h1{font-size:18px;margin:0;background:linear-gradient(90deg,var(--ac),#ff9e5e,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sub{font-size:12px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}
+#time{font-size:clamp(42px,14vw,68px);font-variant-numeric:tabular-nums;font-weight:700;text-align:center;letter-spacing:-1px;line-height:1.05}
 #time small{font-size:.34em;color:var(--mut);font-weight:400}
-.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px;font-size:12px}
+.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-size:13px}
 #state{color:var(--mut);font-weight:500}
 #state.run{color:var(--ac)}#state.done{color:var(--ok)}#state.cal{color:var(--ac2)}
 #lastPill{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px}
-#err{display:none;text-align:center;color:#ff4d6d;background:rgba(255,77,109,.12);padding:6px;border-radius:8px;margin-top:6px;font-size:12px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
-.stat{border:1px solid var(--bd);border-radius:9px;padding:6px 4px;background:var(--bg);text-align:center}
-.stat span{display:block;font-size:10px;color:var(--mut)}
-.stat strong{display:block;font-size:16px;font-variant-numeric:tabular-nums;margin-top:1px;color:var(--ok)}
+#err{display:none;text-align:center;color:#ff4d6d;background:rgba(255,77,109,.12);padding:8px;border-radius:8px;margin-top:8px;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.stat{border:1px solid var(--bd);border-radius:10px;padding:8px 6px;background:var(--bg);text-align:center}
+.stat span{display:block;font-size:11px;color:var(--mut)}
+.stat strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--ok)}
 .stat:first-child strong{color:var(--ac2)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
-button,select{flex:1;min-width:90px;min-height:38px;padding:6px 10px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:14px;touch-action:manipulation}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+button,select{flex:1;min-width:100px;min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;touch-action:manipulation}
 button{font-weight:600;cursor:pointer}
 button.p{background:linear-gradient(135deg,var(--ac),#ff7b54);border:0;color:#fff}
 button.active60{background:var(--ac2);border-color:var(--ac2);color:#0b1318}
-button.mini{flex:0 0 auto;min-width:auto;min-height:26px;padding:2px 9px;font-size:11px;border-radius:6px}
+button.mini{flex:0 0 auto;min-width:auto;min-height:30px;padding:4px 10px;font-size:12px;border-radius:7px}
 button.mini.on{border-color:var(--ac2);color:var(--ac2)}
 select{width:100%;margin-top:4px}
-.shead{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin:8px 0 3px}
-input[type=range]{width:100%;flex:1;accent-color:var(--ac);margin:2px 0}
-input[type=number]{width:74px;min-height:34px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;text-align:center}
-.meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:2px}
+.shead{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:10px 0 4px}
+input[type=range]{width:100%;flex:1;accent-color:var(--ac)}
+input[type=number]{width:76px;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-variant-numeric:tabular-nums;text-align:center}
+.meter{height:6px;background:var(--bd);border-radius:4px;position:relative;overflow:hidden;margin-bottom:4px}
 .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--ac2),var(--ac))}
 .meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--fg)}
-.camgrid{display:grid;grid-template-columns:80px 1fr;gap:10px;align-items:center}
-.pvw{position:relative;width:80px;height:60px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
+.camgrid{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:center}
+.pvw{position:relative;width:88px;height:66px;border-radius:8px;overflow:hidden;background:#000;border:1px solid var(--bd)}
 #pv{width:100%;height:100%;display:block}
 #vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
-details summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ac2);list-style:none;display:flex;justify-content:space-between;align-items:center}
-details summary::-webkit-details-marker{display:none}
-ol{margin:4px 0 0;padding-left:20px;font-variant-numeric:tabular-nums;font-size:12px;max-height:130px;overflow-y:auto}
-.note{font-size:11px;color:var(--mut);margin:4px 0 0}
-a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:13px}
-.sig{text-align:right;font-size:9px;letter-spacing:1.2px;font-weight:700;color:rgba(46,229,157,0.22);margin-top:8px;user-select:none}
+ol{margin:6px 0 0;padding-left:22px;font-variant-numeric:tabular-nums;font-size:13px;max-height:190px;overflow-y:auto}
+.note{font-size:12px;color:var(--mut);margin:5px 0 0}
+a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:14px}
 </style>
 </head>
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag</h1>
-  <span class="sub">0–300 ms · 400 ms reset</span>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v0.92</span></h1>
+  <span class="sub">by liberte · 0–300 ms</span>
 </div>
 
 <div class="card">
@@ -70,18 +67,9 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-ra
   <div id="err"></div>
 
   <div class="stats">
-    <div class="stat">
-      <span>Fastest (Min)</span>
-      <strong id="minRes">—</strong>
-    </div>
-    <div class="stat">
-      <span id="top5Label">Top 5% Avg</span>
-      <strong id="top5Res">—</strong>
-    </div>
-    <div class="stat">
-      <span id="trimLabel">Trimmed 1%</span>
-      <strong id="trimRes">—</strong>
-    </div>
+    <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>
+    <div class="stat"><span id="top5Label">Top 5% Avg</span><strong id="top5Res">—</strong></div>
+    <div class="stat"><span id="trimLabel">Trimmed 1%</span><strong id="trimRes">—</strong></div>
   </div>
 
   <div class="row">
@@ -91,8 +79,23 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-ra
 </div>
 
 <div class="card">
+  <div class="shead" style="margin-top:0">
+    <strong>Zero-Lag Calibration</strong>
+    <span class="note" id="calBadge" style="margin:0;color:var(--ac2)">0.0 ms</span>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button type="button" class="mini on" id="zeroCalBtn">Zero-Cal (Light Switch)</button>
+    <button type="button" class="mini" id="calMinus">−1 ms</button>
+    <input type="number" id="calOffset" step="0.5" value="0">
+    <button type="button" class="mini" id="calPlus">+1 ms</button>
+    <button type="button" class="mini" id="calZero">0</button>
+  </div>
+  <p class="note">Click light switch 3–5× to measure phone A/V offset (tap Zero-Cal again to lock).</p>
+</div>
+
+<div class="card">
   <div class="camgrid">
-    <div class="pvw"><canvas id="pv" width="80" height="60"></canvas></div>
+    <div class="pvw"><canvas id="pv" width="88" height="66"></canvas></div>
     <div>
       <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
       <p class="note" id="fpsInfo">Rate shown after start.</p>
@@ -102,50 +105,14 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-ra
 </div>
 
 <div class="card">
-  <div class="shead" style="margin-top:0">
-    <span>Mic sensitivity: <strong id="sv"></strong></span>
-    <button type="button" class="mini on" id="autoMicBtn">Auto</button>
-  </div>
-  <div class="meter"><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="80">
-
-  <div class="shead">
-    <span>Flash sensitivity: <strong id="fv"></strong></span>
-    <button type="button" class="mini on" id="autoFlashBtn">Auto</button>
-  </div>
-  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="1" max="100" value="84">
-</div>
-
-<details class="card" id="calBox">
-  <summary><span>Hardware Offset Calibration</span><span id="calBadge" class="note" style="margin:0">0.0 ms</span></summary>
-  <p class="note">Click a noisy light switch or flashlight once to measure your phone's A/V offset (0 ms physical lag).</p>
-  <div class="row">
-    <button type="button" id="zeroCalBtn">Measure 0-Lag Switch</button>
-  </div>
-  <div class="row" style="margin-top:6px">
-    <button type="button" class="mini" id="calMinus" style="min-height:34px;padding:0 12px">-1 ms</button>
-    <input type="number" id="calOffset" step="0.5" value="0" style="flex:1">
-    <button type="button" class="mini" id="calPlus" style="min-height:34px;padding:0 12px">+1 ms</button>
-    <button type="button" class="mini" id="calZero" style="min-height:34px;padding:0 10px">0</button>
-  </div>
-</details>
-
-<div class="card">
-  <div class="shead" style="margin-top:0"><strong>Measurements (&lt;300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
-  <ol id="hist"></ol>
-  <p class="note" id="empty">No measurements yet.</p>
-</div>
-
-<div class="card">
   <div class="shead" style="margin-top:0"><strong>Shutter Speed</strong><span class="note" id="expv" style="margin:0"></span></div>
   <select id="expmode">
-    <option value="manual">Manual (8 ms — best for short flashes)</option>
     <option value="min">Shortest possible (1.5 ms)</option>
+    <option value="manual">Manual (max 40 ms)</option>
     <option value="auto">Automatic</option>
   </select>
-  <div id="exprow">
-    <div class="row" style="margin-top:6px">
+  <div id="exprow" style="display:none">
+    <div class="row" style="margin-top:8px">
       <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
       <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
     </div>
@@ -153,9 +120,24 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:9px;border-ra
   <p class="note" id="expinfo">Configures on start.</p>
 </div>
 
+<div class="card">
+  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><button type="button" class="mini on" id="autoMicBtn">Auto</button></div>
+  <div class="meter"><i id="sl"></i><b id="st"></b></div>
+  <input type="range" id="sthr" min="1" max="100" value="80">
+  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><button type="button" class="mini on" id="autoFlashBtn">Auto</button></div>
+  <div class="meter"><i id="fl"></i><b id="ft"></b></div>
+  <input type="range" id="fthr" min="1" max="100" value="78">
+</div>
+
+<div class="card">
+  <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
+  <ol id="hist"></ol>
+  <p class="note" id="empty">No measurements yet.</p>
+</div>
+
 <a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<div class="sig">BY LIBERTE78</div>
 </main>
-<script src="app.js"></script>
+<script src="app.js?v=0.92"></script>
 </body>
 </html>
+
