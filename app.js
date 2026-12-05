@@ -12,11 +12,26 @@ let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = fals
     mode = 'idle', t0 = 0, cooldownUntil = 0, baseGrid = null, lockedGrid = null,
     results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
     lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastJump = 0,
-    calUntil = 0, calMicMax = 0, calJumpMax = 0, calMicWanted = false, calFlashWanted = false;
+    calUntil = 0, calMicMax = 0, calJumpMax = 0, calMicWanted = false, calFlashWanted = false,
+    zAudioT = 0, zFlashT = 0;
+
+function getOffset() {
+  const v = parseFloat($('calOffset').value);
+  return isNaN(v) ? 0 : v;
+}
+function setOffset(v) {
+  const clean = Math.round(v * 10) / 10;
+  $('calOffset').value = clean;
+  $('calBadge').textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
+}
+$('calOffset').addEventListener('input', () => setOffset(getOffset()));
+$('calMinus').onclick = () => setOffset(getOffset() - 1);
+$('calPlus').onclick = () => setOffset(getOffset() + 1);
+$('calZero').onclick = () => setOffset(0);
 
 function setState(m, txt) {
   mode = m; const s = $('state'); s.textContent = txt;
-  s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : m === 'cal' ? 'cal' : '';
+  s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : (m === 'cal' || m === 'zcal') ? 'cal' : '';
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }
 
@@ -46,6 +61,13 @@ function startCal(mic, flash) {
 }
 $('autoMicBtn').onclick = () => { if (!autoActive) { calMicWanted = true; arm(); } else startCal(true, false); };
 $('autoFlashBtn').onclick = () => { if (!autoActive) { calFlashWanted = true; arm(); } else startCal(false, true); };
+
+$('zeroCalBtn').onclick = async () => {
+  if (!autoActive) await arm();
+  if (!autoActive) return;
+  zAudioT = 0; zFlashT = 0;
+  setState('zcal', 'Click light switch / flashlight once…');
+};
 
 function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
 
@@ -104,198 +126,3 @@ function gum(c) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('No mediaDevices (HTTPS required)'));
   return Promise.race([navigator.mediaDevices.getUserMedia(c), new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout (10s)')), 10000))]);
 }
-async function startCameraStream() {
-  if (vtrack) { try { vtrack.stop(); } catch (e) {} vtrack = null; }
-  lastFrameTs = 0; measuredFps = 0;
-  const constraints = lock60
-    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
-    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
-  let vs;
-  try { vs = await gum(constraints); } catch (e) { vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } }); }
-  video.srcObject = vs; await video.play();
-  vtrack = vs.getVideoTracks()[0]; camOk = true; expCaps = null;
-  await applyExposure();
-}
-
-$('fpsLockBtn').onclick = async () => {
-  lock60 = !lock60; const b = $('fpsLockBtn');
-  b.classList.toggle('active60', lock60);
-  b.textContent = lock60 ? '60 FPS Lock: ON' : 'Lock 60 FPS (320×240)';
-  if (camOk) { try { await startCameraStream(); } catch (e) { $('fpsInfo').textContent = 'Switch failed'; } }
-};
-
-function setupContinuousAudio(stream) {
-  const src = ctx.createMediaStreamSource(stream);
-  procNode = ctx.createScriptProcessor(512, 1, 1);
-  const muteGain = ctx.createGain(); muteGain.gain.value = 0;
-  procNode.onaudioprocess = (ev) => {
-    const input = ev.inputBuffer.getChannelData(0);
-    let pk = 0;
-    for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > pk) pk = a; }
-    if (pk > audioPeakHold) audioPeakHold = pk;
-    if (mode === 'cal' && pk > calMicMax) calMicMax = pk;
-    if (autoActive && mode === 'armed' && pk >= thr().s) start(performance.now());
-  };
-  src.connect(procNode); procNode.connect(muteGain); muteGain.connect(ctx.destination);
-}
-
-async function arm() {
-  const b = $('autoBtn');
-  if (autoActive) {
-    autoActive = false; b.textContent = 'Start test'; b.classList.add('p');
-    setState('idle', 'Stopped'); return;
-  }
-  lastErr = ''; $('err').style.display = 'none'; setState('idle', 'Starting sensors…');
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  try { await ctx.resume(); } catch (e) {}
-  if (!procNode) {
-    try { setupContinuousAudio(await gum({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })); }
-    catch (e) { procNode = null; lastErr = 'MIC: ' + (e.name || e.message); }
-  }
-  if (!camOk) {
-    try { await startCameraStream(); } catch (e) { camOk = false; lastErr += ' CAM: ' + (e.name || e.message); }
-  }
-  if (!procNode || !camOk) {
-    $('err').style.display = 'block'; $('err').textContent = lastErr.trim() || 'Permission denied';
-    setState('idle', 'Start failed'); return;
-  }
-  autoActive = true; b.textContent = 'Stop test'; b.classList.remove('p');
-  baseGrid = null; lockedGrid = null; $('time').innerHTML = fmt(0);
-  if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
-  if (camOk && !rvfcOn && 'requestVideoFrameCallback' in video) {
-    rvfcOn = true;
-    const cb = (now, meta) => {
-      if (lastFrameTs > 0 && now > lastFrameTs) {
-        const instFps = 1000 / (now - lastFrameTs);
-        measuredFps = measuredFps ? measuredFps * 0.85 + instFps * 0.15 : instFps;
-        $('fpsInfo').textContent = '~' + Math.round(measuredFps) + ' fps (' + (1000 / measuredFps).toFixed(1) + ' ms/f)';
-      }
-      lastFrameTs = now;
-      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
-      video.requestVideoFrameCallback(cb);
-    };
-    video.requestVideoFrameCallback(cb);
-  }
-  startCal(true, true);
-}
-
-function camStep(frameTime) {
-  if (!camOk || video.readyState < 2) return;
-  const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
-  c2.drawImage(video, vw * 0.1, vh * 0.1, vw * 0.8, vh * 0.8, 0, 0, 4, 3);
-  const d = c2.getImageData(0, 0, 4, 3).data;
-
-  if (!baseGrid) {
-    baseGrid = new Float32Array(48);
-    for (let i = 0; i < 48; i++) baseGrid[i] = d[i];
-  }
-  const ref = (mode === 'running' && lockedGrid) ? lockedGrid : baseGrid;
-  let maxJump = 0;
-
-  for (let cell = 0; cell < 12; cell++) {
-    const idx = cell * 4;
-    const r = d[idx], g = d[idx + 1], b = d[idx + 2];
-    const br = ref[idx], bg = ref[idx + 1], bb = ref[idx + 2];
-    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    const blum = 0.299 * br + 0.587 * bg + 0.114 * bb;
-    const jump = Math.max(lum - blum, (r - br) * 0.85, (g - bg) * 0.85, (b - bb) * 0.85);
-    if (jump > maxJump) maxJump = jump;
-
-    if (mode === 'armed' || mode === 'idle' || mode === 'cal') {
-      baseGrid[idx] = br * 0.85 + r * 0.15;
-      baseGrid[idx + 1] = bg * 0.85 + g * 0.15;
-      baseGrid[idx + 2] = bb * 0.85 + b * 0.15;
-    }
-    pc.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
-    pc.fillRect((cell % 4) * 20, Math.floor(cell / 4) * 20, 20, 20);
-  }
-
-  lastJump = maxJump;
-  $('fl').style.width = Math.min(100, Math.max(0, maxJump) / 80 * 100) + '%';
-  if (mode === 'cal' && maxJump > calJumpMax) calJumpMax = maxJump;
-  if (autoActive && mode === 'running' && maxJump >= thr().f) finish(frameTime || performance.now());
-}
-
-function loop() {
-  const now = performance.now();
-  $('sl').style.width = Math.min(100, audioPeakHold / 0.5 * 100) + '%';
-  audioPeakHold *= 0.65;
-  if (!rvfcOn) camStep(now);
-
-  if (autoActive) {
-    if (mode === 'cal' && now >= calUntil) {
-      if (calMicWanted) {
-        const targetS = Math.min(0.45, Math.max(0.02, calMicMax * 1.45 + 0.015));
-        $('sthr').value = Math.min(98, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
-      }
-      if (calFlashWanted) {
-        const targetF = Math.min(65, Math.max(6, Math.round(calJumpMax * 2.2 + 6)));
-        $('fthr').value = Math.min(98, Math.max(15, Math.round(101 - targetF / 0.8)));
-      }
-      updUI();
-      setState('armed', 'Listening for sound…');
-    } else if (mode === 'cooldown' && now >= cooldownUntil && lastJump <= thr().f * 0.5) {
-      setState('armed', 'Listening for sound…');
-    } else if (mode === 'running') {
-      const elapsed = now - t0; $('time').innerHTML = fmt(elapsed);
-      if (elapsed > TIMEOUT_MS) { $('time').innerHTML = fmt(0); cooldownUntil = now + 80; setState('cooldown', 'No flash (>400 ms) — reset'); }
-    }
-  }
-  requestAnimationFrame(loop);
-}
-
-function start(now) {
-  t0 = now || performance.now();
-  lockedGrid = baseGrid ? new Float32Array(baseGrid) : null;
-  setState('running', 'Sound! Waiting for flash…');
-}
-
-function finish(now) {
-  const dt = (now || performance.now()) - t0;
-  $('time').innerHTML = fmt(dt);
-  cooldownUntil = performance.now() + 80;
-  if (dt > MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    setState('done', 'Hit: ' + dt.toFixed(1) + ' ms');
-    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    results.push(dt); renderHist();
-  } else {
-    setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms)');
-  }
-  mode = 'cooldown';
-}
-
-function renderHist() {
-  const n = results.length;
-  $('empty').style.display = n ? 'none' : 'block';
-  if (!n) {
-    $('lastPill').textContent = 'Last: —';
-    $('minRes').textContent = '—'; $('top5Res').textContent = '—'; $('trimRes').textContent = '—';
-    $('top5Label').textContent = 'Top 5% Avg'; $('trimLabel').textContent = 'Trimmed 1%';
-    $('hist').innerHTML = ''; return;
-  }
-  const sorted = results.slice().sort((a, b) => a - b);
-  $('lastPill').textContent = 'Last: ' + results[n - 1].toFixed(1) + ' ms';
-  $('minRes').textContent = sorted[0].toFixed(1) + ' ms';
-  const k5 = Math.max(1, Math.ceil(n * 0.05));
-  $('top5Label').textContent = 'Top 5% (' + k5 + ')';
-  $('top5Res').textContent = (sorted.slice(0, k5).reduce((a, b) => a + b, 0) / k5).toFixed(1) + ' ms';
-
-  const cut = n >= 5 ? Math.max(1, Math.floor(n * 0.01)) : 0;
-  const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
-  $('trimLabel').textContent = cut > 0 ? 'Trimmed (-' + (cut * 2) + ')' : 'Trimmed 1%';
-  $('trimRes').textContent = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1) + ' ms';
-
-  const cutoff5 = sorted[k5 - 1];
-  $('hist').innerHTML = results.slice().reverse().map((r, i) => {
-    const num = n - i;
-    return '<li>#' + num + ': ' + r.toFixed(1) + ' ms' + (r <= cutoff5 ? ' ★' : '') + '</li>';
-  }).join('');
-}
-
-$('autoBtn').onclick = arm;
-$('reset').onclick = () => {
-  results = []; baseGrid = null; lockedGrid = null; renderHist(); $('time').innerHTML = fmt(0);
-  if (autoActive) startCal(true, true);
-  else setState('idle', 'Ready');
-};
-
