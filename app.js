@@ -13,7 +13,7 @@ let ctx = null, procNode = null, vtrack = null, camOk = false, autoActive = fals
     results = [], loopOn = false, lastErr = '', rvfcOn = false, expCaps = null,
     lock60 = false, lastFrameTs = 0, measuredFps = 0, audioPeakHold = 0, lastJump = 0,
     calUntil = 0, calMicMax = 0, calJumpMax = 0, calMicWanted = false, calFlashWanted = false,
-    zAudioT = 0, zFlashT = 0, zSamples = [];
+    zAudioT = 0, zFlashT = 0, zSamples = [], zArmAfter = 0;
 
 function getOffset() {
   const v = parseFloat($('calOffset').value);
@@ -59,8 +59,8 @@ function startCal(mic, flash) {
   calUntil = performance.now() + 450;
   setState('cal', 'Calibrating noise & light…');
 }
-$('autoMicBtn').onclick = () => { if (!autoActive) { calMicWanted = true; arm(); } else startCal(true, false); };
-$('autoFlashBtn').onclick = () => { if (!autoActive) { calFlashWanted = true; arm(); } else startCal(false, true); };
+$('autoMicBtn').onclick = () => { if (!autoActive) { calMicWanted = true; arm(false); } else startCal(true, false); };
+$('autoFlashBtn').onclick = () => { if (!autoActive) { calFlashWanted = true; arm(false); } else startCal(false, true); };
 
 $('zeroCalBtn').onclick = async () => {
   if (mode === 'zcal') {
@@ -68,11 +68,12 @@ $('zeroCalBtn').onclick = async () => {
     setState('armed', 'Zero-Cal locked: ' + (getOffset() > 0 ? '+' : '') + getOffset().toFixed(1) + ' ms');
     return;
   }
-  if (!autoActive) await arm();
+  if (!autoActive) await arm(true);
   if (!autoActive) return;
   zAudioT = 0; zFlashT = 0; zSamples = []; lockedGrid = null;
+  zArmAfter = performance.now() + 600;
   $('time').innerHTML = fmt(0);
-  setState('zcal', 'Zero-Cal: click switch 3–5× (tap Zero-Cal to finish)');
+  setState('zcal', 'Zero-Cal: click physical switch 3–5×…');
 };
 
 function clampExpMs(v) { const n = parseFloat(v); return isNaN(n) ? 8 : Math.min(40, Math.max(0.5, n)); }
@@ -165,7 +166,7 @@ function setupContinuousAudio(stream) {
     if (!autoActive || pk < thr().s) return;
     const now = performance.now();
     if (mode === 'armed') start(now);
-    else if (mode === 'zcal' && !zAudioT) {
+    else if (mode === 'zcal' && now >= zArmAfter && !zAudioT) {
       zAudioT = now;
       if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
       checkZeroCal();
@@ -174,9 +175,9 @@ function setupContinuousAudio(stream) {
   src.connect(procNode); procNode.connect(muteGain); muteGain.connect(ctx.destination);
 }
 
-async function arm() {
+async function arm(skipCal) {
   const b = $('autoBtn');
-  if (autoActive) {
+  if (autoActive && !skipCal) {
     autoActive = false; b.textContent = 'Start test'; b.classList.add('p');
     setState('idle', 'Stopped'); return;
   }
@@ -211,7 +212,7 @@ async function arm() {
     };
     video.requestVideoFrameCallback(cb);
   }
-  startCal(true, true);
+  if (!skipCal) startCal(true, true);
 }
 
 function resetZeroTriggers(msg) {
@@ -233,6 +234,7 @@ function checkZeroCal() {
     setOffset(best);
     try { navigator.vibrate && navigator.vibrate(50); } catch (e) {}
     zAudioT = 0; zFlashT = 0; lockedGrid = null;
+    zArmAfter = performance.now() + 250;
     setState('zcal', 'Sample #' + zSamples.length + ': ' + diff.toFixed(1) + ' ms (best: ' + best.toFixed(1) + ' ms)');
   } else {
     resetZeroTriggers('Ignored (' + diff.toFixed(0) + ' ms > 250 ms) — still listening…');
@@ -261,7 +263,7 @@ function camStep(frameTime) {
   if (autoActive && maxJ >= thr().f) {
     const ft = frameTime || performance.now();
     if (mode === 'running') finish(ft);
-    else if (mode === 'zcal' && !zFlashT) {
+    else if (mode === 'zcal' && ft >= zArmAfter && !zFlashT) {
       zFlashT = ft;
       if (!lockedGrid && baseGrid) lockedGrid = new Float32Array(baseGrid);
       checkZeroCal();
@@ -350,7 +352,7 @@ function renderHist() {
   }).join('');
 }
 
-$('autoBtn').onclick = arm;
+$('autoBtn').onclick = () => arm(false);
 $('reset').onclick = () => {
   results = []; baseGrid = null; lockedGrid = null; renderHist(); $('time').innerHTML = fmt(0);
   if (autoActive) startCal(true, true);
