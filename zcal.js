@@ -102,8 +102,21 @@ function manualOffsetApplied() {
 }
 
 on('calZero', 'click', () => { setOffset(0); manualOffsetApplied(); if ($('zPrompt')) $('zPrompt').style.display = 'none'; });
-on('calOffset', 'input', () => { setOffset(getOffset()); manualOffsetApplied(); });
-on('calOffset', 'change', () => { setOffset(getOffset()); manualOffsetApplied(); });
+on('calOffset', 'input', () => {
+  const el = $('calOffset');
+  const val = el ? parseFloat(el.value) : 0;
+  const clean = isNaN(val) ? 0 : val;
+  const b = $('calBadge');
+  if (b) {
+    b.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
+    b.style.color = clean < 0 ? 'var(--bad)' : clean > 0 ? 'var(--ok)' : 'var(--ac2)';
+  }
+  manualOffsetApplied();
+});
+on('calOffset', 'change', () => {
+  setOffset(getOffset());
+  manualOffsetApplied();
+});
 on('calMinus', 'click', () => { setOffset(getOffset() - 1); manualOffsetApplied(); });
 on('calPlus', 'click', () => { setOffset(getOffset() + 1); manualOffsetApplied(); });
 

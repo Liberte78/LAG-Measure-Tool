@@ -59,7 +59,7 @@ function camStep(frameTime) {
   const ref = (S.mode === 'running' && S.lockedGrid) ? S.lockedGrid : S.baseGrid;
   const refAvg = (S.mode === 'running' && S.lockedAvgLum != null) ? S.lockedAvgLum : S.baseAvgLum;
   let j1 = 0, j2 = 0, j3 = 0, sr = 0, sg = 0, sb = 0, sumLum = 0;
-  const cur = new Float32Array(12);
+  const cur = S.curGrid || (S.curGrid = new Float32Array(12));
   for (let i = 0; i < 12; i++) {
     const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
     sr += r; sg += g; sb += b;
