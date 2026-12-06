@@ -40,7 +40,7 @@ async function arm() {
         if ($('fpsInfo')) $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)';
       }
       S.lastFrameTs = now;
-      camStep(meta && meta.presentationTime ? meta.presentationTime : now);
+      camStep(now);
       video.requestVideoFrameCallback(cb);
     };
     video.requestVideoFrameCallback(cb);
@@ -62,7 +62,7 @@ function camStep(frameTime) {
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     cur[i] = lum; sumLum += lum;
     if (ref) {
-      const j = Math.abs(lum - ref[i]);
+      const j = (S.mode === 'running') ? Math.max(0, lum - ref[i]) : Math.abs(lum - ref[i]);
       if (j > j1) { j3 = j2; j2 = j1; j1 = j; }
       else if (j > j2) { j3 = j2; j2 = j; }
       else if (j > j3) { j3 = j; }

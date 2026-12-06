@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sound → Flash Lag Stopwatch</title>
+<title>Sound → Flash Lag v1.3</title>
 <style>
 :root{--bg:#f8f4f7;--fg:#1b1521;--mut:#6e6178;--card:#fff;--bd:#e4d8e8;--ac:#e6397a;--ac2:#009bb5;--ok:#0ca678;--bad:#e03131;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -53,37 +53,24 @@ input[type=number]{width:68px;min-height:36px;padding:4px 6px;border-radius:8px;
 ol{margin:6px 0 0;padding-left:22px;font-variant-numeric:tabular-nums;font-size:13px;max-height:190px;overflow-y:auto}
 .note{font-size:12px;color:var(--mut);margin:5px 0 0}
 a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ac2);font-weight:600;font-size:14px}
+.locked{opacity:0.3;pointer-events:none;filter:grayscale(0.5);transition:all .3s}
 </style>
 </head>
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v1.0</span></h1>
-  <span class="sub">0–300 ms · 400 ms reset</span>
-</div>
-
-<div class="card">
-  <div id="time">0.000<small> s</small></div>
-  <div class="sbar"><div id="state">Loading…</div><div id="lastPill">Last: —</div></div>
-  <div id="err"></div>
-  <div class="stats">
-    <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>
-    <div class="stat"><span id="top5Label">Top 5% Avg</span><strong id="top5Res">—</strong></div>
-    <div class="stat"><span id="trimLabel">Trimmed 1%</span><strong id="trimRes">—</strong></div>
-  </div>
-  <div class="row">
-    <button type="button" class="p" id="autoBtn">Start test</button>
-    <button type="button" id="reset">Reset counter</button>
-  </div>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v1.3</span></h1>
+  <span class="sub">Staged Setup &amp; Test</span>
 </div>
 
 <div class="card" id="zcalCard">
   <div class="shead" style="margin-top:0">
-    <strong>Zero-Lag Calibration</strong>
+    <strong>Step 1: Zero-Lag Calibration</strong>
     <span class="note" id="calBadge" style="margin:0;font-weight:700">0.0 ms</span>
   </div>
+  <p class="note" style="margin-bottom:8px">Stand in a small room near a snappy light source (e.g. incandescent/halogen bulb). Toggle light <strong>ON</strong> loudly with ≥1 s intervals. 3 consistent rising-edge trials required.</p>
   <div class="row" style="margin-top:8px;flex-wrap:nowrap">
-    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Zero-Cal</button>
+    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Start Calibration</button>
     <button type="button" class="mini" id="calMinus">−1</button>
     <input type="number" id="calOffset" step="0.5" value="0">
     <button type="button" class="mini" id="calPlus">+1</button>
@@ -92,70 +79,91 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
   <div class="zprompt" id="zPrompt">
     <div id="zPromptTxt"></div>
     <div class="row" style="margin-top:6px">
-      <button type="button" class="mini okbtn" id="zKeepBtn" style="flex:1">Keep offset</button>
+      <button type="button" class="mini okbtn" id="zKeepBtn" style="flex:1">Keep offset &amp; Unlock app</button>
       <button type="button" class="mini" id="zRetryBtn" style="flex:1">Retry</button>
     </div>
   </div>
-  <p class="note" id="zcalNote">Subtracted from measured lag. Toggle light ON/OFF and hold 1 s (3×).</p>
+  <p class="note" id="zcalNote">Mandatory setup step before running tests.</p>
 </div>
 
-<div class="card">
-  <div class="camgrid">
-    <div class="pvw"><canvas id="pv" width="88" height="66"></canvas></div>
-    <div>
-      <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
-      <p class="note" id="fpsInfo">Rate shown after start.</p>
+<div id="appBody" class="locked">
+  <div class="card">
+    <div id="time">0.000<small> s</small></div>
+    <div class="sbar"><div id="state">Locked (Complete Step 1)</div><div id="lastPill">Last: —</div></div>
+    <div id="err"></div>
+    <div class="stats">
+      <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>
+      <div class="stat"><span id="top5Label">Top 5% Avg</span><strong id="top5Res">—</strong></div>
+      <div class="stat"><span id="trimLabel">Trimmed 1%</span><strong id="trimRes">—</strong></div>
+    </div>
+    <div class="row">
+      <button type="button" class="p" id="autoBtn">Start test</button>
+      <button type="button" id="reset">Reset counter</button>
     </div>
   </div>
-  <video id="vid" playsinline muted></video>
-</div>
 
-<div class="card">
-  <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><span class="note" id="sbg" style="margin:0">Floor: —</span></div>
-  <div class="meter"><em id="sb"></em><i id="sl"></i><b id="st"></b></div>
-  <input type="range" id="sthr" min="1" max="100" value="80">
-  <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><span class="note" id="fbg" style="margin:0">Floor: —</span></div>
-  <div class="meter"><em id="fb"></em><i id="fl"></i><b id="ft"></b></div>
-  <input type="range" id="fthr" min="1" max="100" value="78">
-</div>
-
-<div class="card">
-  <div class="shead" style="margin-top:0"><strong>Shutter Speed &amp; ISO</strong><span class="note" id="expv" style="margin:0"></span></div>
-  <div class="row" style="margin-top:4px">
-    <select id="expmode">
-      <option value="min">Shortest (1.5 ms)</option>
-      <option value="manual">Manual (max 40 ms)</option>
-      <option value="auto">Automatic</option>
-    </select>
-    <select id="isomode">
-      <option value="0.45">ISO: Medium (45%)</option>
-      <option value="0.20">ISO: Low (20%)</option>
-      <option value="0.75">ISO: High (75%)</option>
-      <option value="1.00">ISO: Max (100%)</option>
-      <option value="auto">ISO: Auto</option>
-    </select>
-  </div>
-  <div id="exprow" style="display:none">
-    <div class="row" style="margin-top:8px">
-      <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
-      <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
+  <div class="card">
+    <div class="camgrid">
+      <div class="pvw"><canvas id="pv" width="88" height="66"></canvas></div>
+      <div>
+        <button type="button" id="fpsLockBtn" style="width:100%">Lock 60 FPS (320×240)</button>
+        <p class="note" id="fpsInfo">Rate shown after start.</p>
+      </div>
     </div>
+    <video id="vid" playsinline muted></video>
   </div>
-  <p class="note" id="expinfo">Configures on start.</p>
+
+  <div class="card">
+    <div class="shead" style="margin-top:0"><span>Mic sensitivity: <strong id="sv"></strong></span><span class="note" id="sbg" style="margin:0">Floor: —</span></div>
+    <div class="meter"><em id="sb"></em><i id="sl"></i><b id="st"></b></div>
+    <input type="range" id="sthr" min="1" max="100" value="80">
+    <div class="shead"><span>Flash sensitivity: <strong id="fv"></strong></span><span class="note" id="fbg" style="margin:0">Floor: —</span></div>
+    <div class="meter"><em id="fb"></em><i id="fl"></i><b id="ft"></b></div>
+    <input type="range" id="fthr" min="1" max="100" value="78">
+  </div>
+
+  <div class="card">
+    <div class="shead" style="margin-top:0"><strong>Shutter Speed &amp; ISO</strong><span class="note" id="expv" style="margin:0"></span></div>
+    <div class="row" style="margin-top:4px">
+      <select id="expmode">
+        <option value="min">Shortest (1.5 ms)</option>
+        <option value="manual">Manual (max 40 ms)</option>
+        <option value="auto">Automatic</option>
+      </select>
+      <select id="isomode">
+        <option value="0.45">ISO: Medium (45%)</option>
+        <option value="0.20">ISO: Low (20%)</option>
+        <option value="0.75">ISO: High (75%)</option>
+        <option value="1.00">ISO: Max (100%)</option>
+        <option value="auto">ISO: Auto</option>
+      </select>
+    </div>
+    <div id="exprow" style="display:none">
+      <div class="row" style="margin-top:8px">
+        <input type="range" id="exp" min="0.5" max="40" step="0.5" value="8">
+        <input type="number" id="expNum" min="0.5" max="40" step="0.5" value="8">
+      </div>
+    </div>
+    <p class="note" id="expinfo">Configures on start.</p>
+  </div>
+
+  <div class="card">
+    <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
+    <ol id="hist"></ol>
+    <p class="note" id="empty">No measurements yet.</p>
+  </div>
+
+  <a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
 </div>
 
-<div class="card">
-  <div class="shead" style="margin-top:0"><strong>Measurements (0–300 ms)</strong><span class="note" style="margin:0">★ = Top 5%</span></div>
-  <ol id="hist"></ol>
-  <p class="note" id="empty">No measurements yet.</p>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);margin-top:14px">
+  <span>v1.3</span>
+  <span>by liberte</span>
 </div>
-
-<a class="btn" href="test/">Open Flash Generator (PC / PS5) →</a>
-<p class="note" style="text-align:center;margin-top:14px">by liberte · v1.0</p>
 </main>
-<script src="core.js?v=1.0"></script>
-<script src="sensors.js?v=1.0"></script>
-<script src="zcal.js?v=1.0"></script>
-<script src="main.js?v=1.0"></script>
+<script src="core.js?v=1.3"></script>
+<script src="sensors.js?v=1.3"></script>
+<script src="zcal.js?v=1.3"></script>
+<script src="main.js?v=1.3"></script>
 </body>
 </html>
