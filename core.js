@@ -15,12 +15,20 @@ try {
   if (r) savedResults = JSON.parse(r);
 } catch (e) {}
 
-function saveStorage() {
+let saveTimer = null;
+function flushStorage() {
+  saveTimer = null;
   try {
     localStorage.setItem('lag_eventLog', JSON.stringify(S.eventLog));
     localStorage.setItem('lag_results', JSON.stringify(S.results));
   } catch (e) {}
 }
+// Debounced: appLog runs on every audio/flash event. Stringifying up to 1500 entries and
+// writing localStorage synchronously on each call blocks the main thread and delays camera frames.
+function saveStorage() {
+  if (!saveTimer) saveTimer = setTimeout(flushStorage, 1000);
+}
+window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); flushStorage(); } });
 
 if (navigator.getBattery) {
   navigator.getBattery().then(bat => { S.battery = bat; }).catch(() => {});

@@ -73,7 +73,11 @@ function zcalStep(ft, avgLum, jumpScore) {
   const delta = avgLum - Z.stableLum;
   Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
 
-  if (jumpScore >= flashThr || delta >= flashThr) {
+  // Calibration needs a clear light change. In the v1.17 log, weak edges (jumpScore 10-55 from
+  // noise or auto-exposure changes) were paired with ambient sounds and gave 290-410 ms samples,
+  // while real lighter flashes measured 130-250.
+  const calThr = Math.max(flashThr, 60);
+  if (jumpScore >= calThr || delta >= calThr) {
     const edgeTime = ft;
     if (Z.candT && edgeTime - Z.candT < 400) return;
     Z.candT = edgeTime;
