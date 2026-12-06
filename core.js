@@ -4,7 +4,17 @@ window.onerror = (m, u, l) => {
 };
 const $ = id => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
-const MIN_VALID_MS = 0, MAX_VALID_MS = 300, TIMEOUT_MS = 400, ZCAL_PAIR_MS = 450;
+const MIN_VALID_MS = -20, MAX_VALID_MS = 1000, TIMEOUT_MS = 1500, ZCAL_PAIR_MS = 450;
+
+function appLog(msg) {
+  const t = '[' + new Date().toISOString().slice(11, 23) + '] ' + msg;
+  console.log('%c[LAG Log] ' + t, 'color: #00e5ff');
+  const e = $('err');
+  if (e && S.lastErr) {
+    e.style.display = 'block';
+    e.textContent = t;
+  }
+}
 
 const S = {
   ctx: null, procNode: null, vtrack: null, camOk: false, autoActive: false,
@@ -39,7 +49,7 @@ document.addEventListener('visibilitychange', async () => {
 function copyResultsToClipboard() {
   const n = S.results.length;
   if (!n) {
-    alert('No measurements to copy.');
+    alert('No measurements to export.');
     return;
   }
   const sorted = S.results.slice().sort((a, b) => a - b);
@@ -57,16 +67,22 @@ Top 5% Avg: ${top5Val} ms
 Trimmed Avg: ${trimVal} ms
 Raw history: ${S.results.map(r => r.toFixed(1) + 'ms').join(', ')}`;
 
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = $('copyBtn');
-    if (btn) {
-      const orig = btn.textContent;
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = orig; }, 1500);
-    }
-  }).catch(() => {
-    prompt('Copy results manually:', text);
-  });
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'resultlag.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  const btn = $('copyBtn');
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = 'Saved to file!';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  }
 }
 on('copyBtn', 'click', copyResultsToClipboard);
 
