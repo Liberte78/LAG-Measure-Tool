@@ -39,6 +39,7 @@ function zcalOnAudio(now) {
 
 function commitZeroSample(edgeT, audioT) {
   const diff = edgeT - audioT;
+  appLog('Zero-cal sample: diff=' + diff.toFixed(1) + 'ms');
   Z.audioEvents = []; Z.candT = 0;
   if (Math.abs(diff) <= ZCAL_PAIR_MS) {
     Z.samples.push(Math.abs(diff));

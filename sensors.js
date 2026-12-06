@@ -124,8 +124,14 @@ function setupContinuousAudio(stream) {
     }
     if (pk < thr().s) return;
     const now = performance.now();
-    if (S.mode === 'armed') start(now);
-    else if (S.mode === 'zcal') zcalOnAudio(now);
+    if (S.mode === 'armed') {
+      appLog('Sound detected! Starting stopwatch...');
+      start(now);
+    }
+    else if (S.mode === 'zcal') {
+      appLog('Sound recorded for calibration at ' + now.toFixed(0));
+      zcalOnAudio(now);
+    }
   };
   src.connect(S.procNode); S.procNode.connect(muteGain); muteGain.connect(S.ctx.destination);
 }

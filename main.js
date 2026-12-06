@@ -137,15 +137,17 @@ function start(now) {
 function finish(now) {
   const raw = (now || performance.now()) - S.t0;
   const dt = raw - getOffset();
+  appLog('Flash detected! Raw: ' + raw.toFixed(1) + 'ms, dt: ' + dt.toFixed(1) + 'ms');
   if ($('time')) $('time').innerHTML = fmt(Math.max(0, dt));
   S.cooldownUntil = performance.now() + 1000;
   if (dt < -10) {
     setState('cooldown', 'Negative lag (' + dt.toFixed(1) + ' ms) — Offset too high? Recalibrate.');
     if ($('err')) { $('err').style.display = 'block'; $('err').textContent = 'Warning: Negative latency detected (' + dt.toFixed(1) + ' ms). Calibration offset is too high. Please recalibrate.'; }
   } else if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    setState('done', 'Hit: ' + dt.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
+    const accepted = Math.max(0, dt);
+    setState('done', 'Hit: ' + accepted.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    S.results.push(dt); renderHist();
+    S.results.push(accepted); renderHist();
   } else { setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms)'); }
   S.mode = 'cooldown';
 }
