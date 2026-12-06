@@ -176,7 +176,7 @@ function setupContinuousAudio(stream) {
     }
     else if (S.mode === 'zcal') {
       appLog('Sound recorded for calibration at ' + now.toFixed(0) + ' (pk=' + pk.toFixed(3) + ')', 'CAL_AUDIO');
-      zcalOnAudio(now);
+      zcalOnAudio(now, pk);
     }
   };
   src.connect(S.procNode); S.procNode.connect(muteGain); muteGain.connect(S.ctx.destination);

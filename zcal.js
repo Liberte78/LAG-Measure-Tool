@@ -29,8 +29,11 @@ async function beginZeroCal() {
   setState('zcal', 'ZERO-CAL (0/3): Flash or toggle light…');
 }
 
-function zcalOnAudio(now) {
-  if (now >= Z.armAfter && now >= Z.cooldownUntil) {
+// Real clicks in the logs peak at 0.6-1.0; room noise sits at 0.17-0.25. Only loud sounds
+// are kept as click candidates, otherwise a pending flash pairs with noise (negative samples).
+const ZCAL_AUDIO_MIN = 0.3;
+function zcalOnAudio(now, pk) {
+  if (pk >= ZCAL_AUDIO_MIN && now >= Z.armAfter && now >= Z.cooldownUntil) {
     Z.audioEvents.push(now);
     appLog('Zero-cal audio event recorded at ' + now.toFixed(0), 'CAL_AUDIO');
     while (Z.audioEvents.length > 20 || (Z.audioEvents.length > 0 && now - Z.audioEvents[0] > 1500)) {
