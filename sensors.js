@@ -111,7 +111,7 @@ function setupContinuousAudio(stream) {
     let pk = 0;
     for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > pk) pk = a; }
     if (pk > S.audioPeakHold) S.audioPeakHold = pk;
-    if (S.mode === 'armed' || S.mode === 'idle') S.micFloor = S.micFloor * 0.96 + pk * 0.04;
+    if (S.mode === 'idle') S.micFloor = S.micFloor * 0.96 + pk * 0.04;
     if (!S.autoActive) {
       if (pk >= thr().s && S.mode === 'idle') {
         const st = $('state');

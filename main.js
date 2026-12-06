@@ -77,7 +77,7 @@ function camStep(frameTime) {
   const overallJump = refAvg != null ? Math.max(0, avgLum - refAvg) : 0;
   const effectiveJump = Math.max(jumpScore, overallJump);
   S.lastJump = effectiveJump;
-  if (S.mode === 'armed' || S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + effectiveJump * 0.08;
+  if (S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + effectiveJump * 0.08;
   if ($('fl')) $('fl').style.width = Math.min(100, effectiveJump / 80 * 100) + '%';
 
   const ft = frameTime || performance.now();
@@ -103,7 +103,7 @@ function loop() {
   S.audioPeakHold *= 0.65;
   if (!S.rvfcOn) camStep(now);
 
-  if (S.autoActive && (S.mode === 'armed' || S.mode === 'idle') && now - S.lastAdaptTs > 1500) {
+  if (S.autoActive && S.mode === 'idle' && now - S.lastAdaptTs > 1500) {
     S.lastAdaptTs = now;
     if (now > S.manualMicUntil && $('sthr')) {
       const targetS = Math.min(0.45, Math.max(0.025, S.micFloor * 2.2 + 0.015));
