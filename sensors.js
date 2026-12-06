@@ -36,7 +36,7 @@ async function applyExposure() {
   }
   S.expCaps = et;
   const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
-  const safeMin = Math.min(et.max, Math.max(et.min, 15));
+  const safeMin = Math.min(et.max, Math.max(et.min, 4));
   const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
   if ($('expv')) $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
   const expConstraint = m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };

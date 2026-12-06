@@ -74,10 +74,10 @@ function zcalStep(ft, avgLum, jumpScore) {
   Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
 
   if (jumpScore >= flashThr || delta >= flashThr) {
-    appLog('Zero-cal flash edge detected (jumpScore=' + jumpScore.toFixed(1) + ', delta=' + delta.toFixed(1) + ')', 'RAW_FLASH_CAL');
     const edgeTime = ft;
     if (Z.candT && edgeTime - Z.candT < 400) return;
     Z.candT = edgeTime;
+    appLog('Zero-cal flash edge detected (jumpScore=' + jumpScore.toFixed(1) + ', delta=' + delta.toFixed(1) + ')', 'RAW_FLASH_CAL');
 
     let bestAudioT = 0, bestDiff = 999999;
     for (const at of Z.audioEvents) {
