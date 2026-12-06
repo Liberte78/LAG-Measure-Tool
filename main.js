@@ -166,9 +166,12 @@ function finish(now) {
   if ($('time')) $('time').innerHTML = fmt(Math.max(0, dt));
   S.cooldownUntil = performance.now() + 1000;
   if (dt < 0) {
-    setState('cooldown', 'Negative lag (' + dt.toFixed(1) + ' ms) — Offset too high? Recalibrate.');
+    setState('cooldown', 'Negative lag (' + dt.toFixed(1) + ' ms) — Offset too high?');
     appLog('Rejected: Negative latency (' + dt.toFixed(1) + ' ms)', 'REJECT_NEG');
-    if ($('err')) { $('err').style.display = 'block'; $('err').textContent = 'Warning: Negative latency (' + dt.toFixed(1) + ' ms). Offset too high.'; }
+    if ($('err')) { 
+      $('err').style.display = 'block'; 
+      $('err').innerHTML = 'Warning: Negative lag (' + dt.toFixed(1) + ' ms). Offset (' + getOffset().toFixed(1) + 'ms) is too high! <a href="#" id="quickResetOffset" style="color:#2ecc71;font-weight:700;text-decoration:underline">Click here to reset offset to 0 ms</a>';
+    }
   } else if (dt < MIN_VALID_MS) {
     setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms < ' + MIN_VALID_MS + ' ms — too fast)');
     appLog('Rejected: Latency ' + dt.toFixed(1) + ' ms is below physical minimum (' + MIN_VALID_MS + ' ms)', 'REJECT_FAST');
@@ -191,6 +194,15 @@ on('reset', 'click', () => {
   saveStorage();
   renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
   setState(S.autoActive ? 'armed' : 'idle', S.autoActive ? 'Counter reset — listening…' : 'Ready');
+});
+document.addEventListener('click', e => {
+  if (e.target && e.target.id === 'quickResetOffset') {
+    e.preventDefault();
+    setOffset(0);
+    appLog('Offset reset to 0.0 ms via negative-lag warning click', 'CAL');
+    if ($('err')) $('err').style.display = 'none';
+    setState('idle', 'Offset reset to 0.0 ms. Ready.');
+  }
 });
 setState('idle', 'Ready');
 updUI();

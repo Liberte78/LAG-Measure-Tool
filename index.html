@@ -59,7 +59,7 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <body>
 <main>
 <div class="hdr">
-  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v1.15</span></h1>
+  <h1>Sound → Flash Lag <span style="font-size:12px;font-weight:500;opacity:.75">v1.16</span></h1>
   <span class="sub">Staged Setup &amp; Test</span>
 </div>
 
@@ -94,7 +94,10 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
 <div id="appBody">
   <div class="card locked" id="testCard">
     <div id="time">0.000<small> s</small></div>
-    <div class="sbar"><div id="state">Locked (Complete Step 1)</div><div id="lastPill">Last: —</div></div>
+    <div class="sbar">
+      <div id="state">Locked (Complete Step 1)</div>
+      <div id="offsetPill" style="cursor:pointer;font-size:12px;opacity:0.8" title="Click to reset offset to 0.0 ms">Offset: <span id="pillOffset">0.0</span> ms ↺</div>
+    </div>
     <div id="err"></div>
     <div class="stats">
       <div class="stat"><span>Fastest (Min)</span><strong id="minRes">—</strong></div>

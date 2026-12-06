@@ -220,7 +220,13 @@ function setOffset(v) {
     b.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
     b.style.color = clean < 0 ? 'var(--bad)' : clean > 0 ? 'var(--ok)' : 'var(--ac2)';
   }
+  const pill = $('pillOffset');
+  if (pill) pill.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1);
 }
+on('offsetPill', 'click', () => {
+  setOffset(0);
+  appLog('Offset reset to 0.0 ms via testCard pill', 'CAL');
+});
 on('calOffset', 'input', () => {
   const el = $('calOffset');
   const val = el ? parseFloat(el.value) : 0;
@@ -230,6 +236,8 @@ on('calOffset', 'input', () => {
     b.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
     b.style.color = clean < 0 ? 'var(--bad)' : clean > 0 ? 'var(--ok)' : 'var(--ac2)';
   }
+  const pill = $('pillOffset');
+  if (pill) pill.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1);
 });
 on('calOffset', 'change', () => setOffset(getOffset()));
 on('calMinus', 'click', () => setOffset(getOffset() - 1));
