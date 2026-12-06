@@ -22,8 +22,8 @@ async function beginZeroCal() {
   Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = [];
   Z.armAfter = performance.now() + 600;
   if ($('time')) $('time').innerHTML = fmt(0);
-  if ($('zcalNote')) $('zcalNote').textContent = 'Toggle light ON or OFF loudly and hold state for at least 1 s (3×).';
-  setState('zcal', 'ZERO-CAL (0/3): Toggle light & hold 1 s…');
+  if ($('zcalNote')) $('zcalNote').textContent = 'Flash or toggle light ON/OFF near mic/camera (3 consistent trials required).';
+  setState('zcal', 'ZERO-CAL (0/3): Flash or toggle light…');
 }
 
 function zcalOnAudio(now) {
@@ -36,72 +36,77 @@ function zcalOnAudio(now) {
 }
 
 function commitZeroSample(edgeT, audioT) {
-  const diff = Math.abs(edgeT - audioT);
-  Z.audioEvents = []; Z.candT = 0; Z.candDir = 0;
+  const diff = edgeT - audioT;
+  Z.audioEvents = []; Z.candT = 0;
   if (Math.abs(diff) <= ZCAL_PAIR_MS) {
-    Z.samples.push(diff);
-    if ($('time')) $('time').innerHTML = fmt(diff);
+    Z.samples.push(Math.abs(diff));
+    if ($('time')) $('time').innerHTML = fmt(Math.abs(diff));
     try { navigator.vibrate && navigator.vibrate(50); } catch (e) {}
     const cand = findConsistentTriple(Z.samples);
     if (cand !== null) {
-      setOffset(cand);
-      const warn = Math.abs(cand) > 180 ? ' ⚠️ High (>180 ms camera pipeline delay)' : '';
-      if ($('zPromptTxt')) $('zPromptTxt').textContent = 'Proposed offset: +' + cand.toFixed(1) + ' ms.' + warn;
+      const signedCand = diff < 0 ? -cand : cand;
+      setOffset(signedCand);
+      const warn = Math.abs(signedCand) > 180 ? ' ⚠️ High (>180 ms camera pipeline delay)' : '';
+      if ($('zPromptTxt')) $('zPromptTxt').textContent = 'Proposed offset: ' + (signedCand > 0 ? '+' : '') + signedCand.toFixed(1) + ' ms.' + warn;
       if ($('zPrompt')) $('zPrompt').style.display = 'block';
-      setState('zhold', 'Proposed offset: +' + cand.toFixed(1) + ' ms');
+      setState('zhold', 'Proposed offset: ' + (signedCand > 0 ? '+' : '') + signedCand.toFixed(1) + ' ms');
     } else {
-      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): +' + diff.toFixed(1) + ' ms — hold 1 s & toggle again…');
+      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): +' + Math.abs(diff).toFixed(1) + ' ms — flash/toggle again…');
     }
   } else {
-    setState('zcal', 'ZERO-CAL: Unpaired (>450 ms) — toggle & hold 1 s…');
+    setState('zcal', 'ZERO-CAL: Unpaired (>450 ms) — flash/toggle again…');
   }
 }
 
-function zcalStep(ft, avgLum) {
+function zcalStep(ft, avgLum, jumpScore) {
   if (Z.stableLum === null || ft < Z.armAfter) {
     Z.stableLum = Z.stableLum === null ? avgLum : Z.stableLum * 0.6 + avgLum * 0.4;
     return;
   }
-  const stepThr = Math.max(10, thr().f * 0.9);
+  const flashThr = Math.max(8, thr().f * 0.8);
   const delta = avgLum - Z.stableLum;
-  if (!Z.candT) {
-    if (delta >= stepThr) {
-      Z.candT = ft; Z.candDir = 1;
-      setState('zcal', 'ZERO-CAL: Light ON edge detected, holding 1 s…');
-    } else {
-      Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
+  Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
+
+  if (jumpScore >= flashThr || delta >= flashThr) {
+    const edgeTime = ft;
+    if (Z.candT && edgeTime - Z.candT < 300) return;
+    Z.candT = edgeTime;
+
+    let bestAudioT = 0, bestDiff = 999999;
+    for (const at of Z.audioEvents) {
+      const diff = edgeTime - at;
+      if (Math.abs(diff) <= ZCAL_PAIR_MS && Math.abs(diff) < Math.abs(bestDiff)) {
+        bestDiff = diff;
+        bestAudioT = at;
+      }
     }
-  } else {
-    if (delta < stepThr * 0.5) {
-      Z.candT = 0; Z.candDir = 0;
-      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Too short (<1 s) or dropped — ignored…');
-    } else if (ft - Z.candT >= 1000) {
-      const edgeTime = Z.candT;
-      Z.stableLum = avgLum;
-      let bestAudioT = 0, bestDiff = 999999;
-      for (const at of Z.audioEvents) {
-        const diff = edgeTime - at;
-        if (Math.abs(diff) <= ZCAL_PAIR_MS && Math.abs(diff) < Math.abs(bestDiff)) {
-          bestDiff = diff;
-          bestAudioT = at;
-        }
-      }
-      if (bestAudioT > 0) commitZeroSample(edgeTime, bestAudioT);
-      else {
-        Z.candT = 0; Z.candDir = 0; Z.audioEvents = [];
-        setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Light held 1 s (no click paired in ±450ms) — toggle again…');
-      }
+    if (bestAudioT > 0) commitZeroSample(edgeTime, bestAudioT);
+    else {
+      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Flash detected (no click paired in ±450ms) — try again…');
     }
   }
 }
 
-on('calZero', 'click', () => { setOffset(0); Z.samples = []; if ($('zPrompt')) $('zPrompt').style.display = 'none'; });
+function manualOffsetApplied() {
+  const tc = $('testCard');
+  if (tc) tc.classList.remove('locked');
+  if ($('zcalInitSection')) $('zcalInitSection').style.display = 'none';
+  if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'block';
+  if ($('zcalNote')) $('zcalNote').textContent = 'Offset set (' + (getOffset() > 0 ? '+' : '') + getOffset().toFixed(1) + ' ms). Ready.';
+}
+
+on('calZero', 'click', () => { setOffset(0); manualOffsetApplied(); if ($('zPrompt')) $('zPrompt').style.display = 'none'; });
+on('calOffset', 'input', () => { setOffset(getOffset()); manualOffsetApplied(); });
+on('calOffset', 'change', () => { setOffset(getOffset()); manualOffsetApplied(); });
+on('calMinus', 'click', () => { setOffset(getOffset() - 1); manualOffsetApplied(); });
+on('calPlus', 'click', () => { setOffset(getOffset() + 1); manualOffsetApplied(); });
+
 on('zeroCalBtn', 'click', () => {
   if (S.mode === 'zcal' || S.mode === 'zhold') {
     Z.audioEvents = []; Z.candT = 0;
     if ($('zPrompt')) $('zPrompt').style.display = 'none';
-    if ($('zcalNote')) $('zcalNote').textContent = 'Subtracted from measured lag. Toggle light ON/OFF and hold 1 s (3×).';
-    setState('armed', 'Zero-Cal cancelled'); return;
+    if ($('zcalNote')) $('zcalNote').textContent = 'Subtracted from measured lag. Flash/toggle light (3×).';
+    setState('armed', 'Calibration cancelled'); return;
   }
   beginZeroCal();
 });
@@ -127,6 +132,6 @@ on('repeatCalBtn', 'click', () => {
   if (tc) tc.classList.add('locked');
   if ($('zcalInitSection')) $('zcalInitSection').style.display = 'block';
   if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
-  if ($('zcalNote')) $('zcalNote').textContent = 'Stand in a small room near a snappy light source (e.g. incandescent/halogen bulb). Toggle light ON loudly with ≥1 s intervals. 3 consistent rising-edge trials required.';
+  if ($('zcalNote')) $('zcalNote').textContent = 'Flash or toggle light ON/OFF near mic/camera (3 consistent trials required).';
   beginZeroCal();
 });

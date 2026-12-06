@@ -74,7 +74,7 @@ function camStep(frameTime) {
   if ($('fl')) $('fl').style.width = Math.min(100, jumpScore / 80 * 100) + '%';
 
   const ft = frameTime || performance.now();
-  if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum);
+  if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum, jumpScore);
   else if (S.autoActive && S.mode === 'running' && jumpScore >= thr().f) finish(ft);
 
   if (!S.baseGrid) S.baseGrid = cur;
