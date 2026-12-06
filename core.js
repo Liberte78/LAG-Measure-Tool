@@ -60,12 +60,22 @@ function copyResultsToClipboard() {
   const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
   const trimVal = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1);
   
-  const text = `LAG Measure Tool Results (v1.9)
+  const offset = getOffset();
+  const fps = S.measuredFps ? S.measuredFps.toFixed(1) + ' fps' : 'N/A';
+  const micF = Math.round(S.micFloor / 0.5 * 100) + '%';
+  const lumF = Math.round(S.lumFloor / 80 * 100) + '%';
+
+  const text = `LAG Measure Tool Diagnostics & Results (v1.10)
+----------------------------------------
+Calibration Offset: ${offset > 0 ? '+' : ''}${offset.toFixed(1)} ms
+Camera FPS: ${fps}
+Mic Floor: ${micF}
+Flash Floor: ${lumF}
 Total measurements: ${n}
 Fastest (Min): ${minVal} ms
 Top 5% Avg: ${top5Val} ms
 Trimmed Avg: ${trimVal} ms
-Raw history: ${S.results.map(r => r.toFixed(1) + 'ms').join(', ')}`;
+Raw history: ${S.results.map((r, i) => `#${i+1}: ${r.toFixed(1)}ms`).join(', ')}`;
 
   navigator.clipboard.writeText(text).then(() => {
     const btn = $('copyBtn');
@@ -110,7 +120,7 @@ function generateShareCard() {
 
   ctx.fillStyle = '#f5eef8';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAG Measure Tool v1.9', 40, 65);
+  ctx.fillText('LAG Measure Tool v1.10', 40, 65);
 
   ctx.fillStyle = '#00e5ff';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
