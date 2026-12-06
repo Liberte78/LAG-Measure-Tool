@@ -21,7 +21,8 @@ async function beginZeroCal() {
   if (!S.autoActive) return;
   await requestWakeLock();
   Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = []; Z.cooldownUntil = 0;
-  Z.armAfter = performance.now() + 600;
+  S.cooldownUntil = 0;
+  Z.armAfter = performance.now() + 300;
   if ($('time')) $('time').innerHTML = fmt(0);
   if ($('zcalNote')) $('zcalNote').textContent = 'Flash or toggle light ON/OFF near mic/camera (3 consistent trials required).';
   setState('zcal', 'ZERO-CAL (0/3): Flash or toggle light…');
@@ -61,7 +62,8 @@ function commitZeroSample(edgeT, audioT) {
 
 function zcalStep(ft, avgLum, jumpScore) {
   if (Z.stableLum === null || ft < Z.armAfter || ft < Z.cooldownUntil) {
-    if (Z.stableLum !== null) Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
+    if (Z.stableLum === null) Z.stableLum = avgLum;
+    else Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
     return;
   }
   const flashThr = Math.max(8, thr().f * 0.8);

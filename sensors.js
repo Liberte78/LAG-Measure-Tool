@@ -112,7 +112,17 @@ function setupContinuousAudio(stream) {
     for (let i = 0; i < input.length; i++) { const a = Math.abs(input[i]); if (a > pk) pk = a; }
     if (pk > S.audioPeakHold) S.audioPeakHold = pk;
     if (S.mode === 'armed' || S.mode === 'idle') S.micFloor = S.micFloor * 0.96 + pk * 0.04;
-    if (!S.autoActive || pk < thr().s) return;
+    if (!S.autoActive) {
+      if (pk >= thr().s && S.mode === 'idle') {
+        const st = $('state');
+        if (st && st.textContent !== 'Click "Start test" first!') {
+          st.textContent = 'Click "Start test" first!';
+          setTimeout(() => { if (S.mode === 'idle') setState('idle', 'Ready'); }, 2000);
+        }
+      }
+      return;
+    }
+    if (pk < thr().s) return;
     const now = performance.now();
     if (S.mode === 'armed') start(now);
     else if (S.mode === 'zcal') zcalOnAudio(now);

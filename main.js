@@ -17,6 +17,7 @@ async function arm() {
     catch (e) { S.procNode = null; S.lastErr = 'MIC: ' + (e.name || e.message); }
   }
   S.autoActive = true;
+  S.cooldownUntil = 0;
   await requestWakeLock();
   if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
   S.baseGrid = null; S.lockedGrid = null;
@@ -56,6 +57,7 @@ function camStep(frameTime) {
   c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
   const d = c2.getImageData(0, 0, 4, 3).data;
   const ref = (S.mode === 'running' && S.lockedGrid) ? S.lockedGrid : S.baseGrid;
+  const refAvg = (S.mode === 'running' && S.lockedAvgLum != null) ? S.lockedAvgLum : S.baseAvgLum;
   let j1 = 0, j2 = 0, j3 = 0, sr = 0, sg = 0, sb = 0, sumLum = 0;
   const cur = new Float32Array(12);
   for (let i = 0; i < 12; i++) {
@@ -70,20 +72,29 @@ function camStep(frameTime) {
       else if (j > j3) { j3 = j; }
     }
   }
-  const avgLum = sumLum / 12, jumpScore = ref ? (j1 + j2 + j3) / 3 : 0;
-  S.lastJump = jumpScore;
-  if (S.mode === 'armed' || S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + jumpScore * 0.08;
-  if ($('fl')) $('fl').style.width = Math.min(100, jumpScore / 80 * 100) + '%';
+  const avgLum = sumLum / 12;
+  const jumpScore = ref ? (j1 + j2) / 2 : 0;
+  const overallJump = refAvg != null ? Math.max(0, avgLum - refAvg) : 0;
+  const effectiveJump = Math.max(jumpScore, overallJump);
+  S.lastJump = effectiveJump;
+  if (S.mode === 'armed' || S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + effectiveJump * 0.08;
+  if ($('fl')) $('fl').style.width = Math.min(100, effectiveJump / 80 * 100) + '%';
 
   const ft = frameTime || performance.now();
-  if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum, jumpScore);
-  else if (S.autoActive && S.mode === 'running' && jumpScore >= thr().f) finish(ft);
+  if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum, effectiveJump);
+  else if (S.autoActive && S.mode === 'running' && effectiveJump >= thr().f) finish(ft);
 
-  if (!S.baseGrid) S.baseGrid = cur;
-  else if (S.mode === 'armed' || S.mode === 'idle' || S.mode === 'zcal' || S.mode === 'cooldown') {
+  if (!S.baseGrid) {
+    S.baseGrid = cur;
+    S.baseAvgLum = avgLum;
+  } else if (S.mode === 'armed' || S.mode === 'idle' || S.mode === 'zcal' || S.mode === 'cooldown') {
     for (let i = 0; i < 12; i++) S.baseGrid[i] = S.baseGrid[i] * 0.82 + cur[i] * 0.18;
+    S.baseAvgLum = S.baseAvgLum * 0.82 + avgLum * 0.18;
   }
-  if (pc) { pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')'; pc.fillRect(0, 0, 88, 66); }
+  if (pc) {
+    pc.fillStyle = 'rgb(' + ((sr / 12) | 0) + ',' + ((sg / 12) | 0) + ',' + ((sb / 12) | 0) + ')';
+    pc.fillRect(0, 0, 88, 66);
+  }
 }
 
 function loop() {
@@ -116,7 +127,12 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-function start(now) { S.t0 = now || performance.now(); S.lockedGrid = S.baseGrid ? new Float32Array(S.baseGrid) : null; setState('running', 'Sound! Waiting for flash…'); }
+function start(now) {
+  S.t0 = now || performance.now();
+  S.lockedGrid = S.baseGrid ? new Float32Array(S.baseGrid) : null;
+  S.lockedAvgLum = S.baseAvgLum;
+  setState('running', 'Sound! Waiting for flash…');
+}
 
 function finish(now) {
   const raw = (now || performance.now()) - S.t0;
@@ -136,7 +152,7 @@ function finish(now) {
 
 on('autoBtn', 'click', arm);
 on('reset', 'click', () => {
-  S.results = []; S.baseGrid = null; S.lockedGrid = null; renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
+  S.results = []; S.baseGrid = null; S.lockedGrid = null; S.baseAvgLum = null; S.lockedAvgLum = null; renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
   setState(S.autoActive ? 'armed' : 'idle', S.autoActive ? 'Counter reset — listening…' : 'Ready');
 });
 setState('idle', 'Ready');
