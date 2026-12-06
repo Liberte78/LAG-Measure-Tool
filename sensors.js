@@ -44,14 +44,24 @@ async function applyExposure() {
   const safeApply = c => Promise.race([S.vtrack.applyConstraints({ advanced: [c] }), new Promise((_, rej) => setTimeout(() => rej(new Error('Driver timeout')), 1500))]);
   try {
     await safeApply(Object.assign(advLocks, expConstraint));
-    if (caps.iso && isoSel !== 'auto') {
-      const ratio = parseFloat(isoSel);
-      if (!isNaN(ratio)) { try { await safeApply({ iso: Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * ratio) }); } catch (eIso) {} }
+    if (isoSel !== 'auto') {
+      if (!caps.iso) appLog('ISO not supported by camera (no iso capability reported)', 'CAM');
+      else {
+        const ratio = parseFloat(isoSel);
+        const isoVal = Math.round(caps.iso.min + (caps.iso.max - caps.iso.min) * ratio);
+        if (!isNaN(ratio)) {
+          try { await safeApply({ iso: isoVal }); }
+          catch (eIso) { appLog('ISO ' + isoVal + ' rejected: ' + (eIso.name || eIso.message), 'CAM_ERR'); }
+        }
+      }
     }
     const st = S.vtrack.getSettings();
     if (info) info.textContent = 'Shutter: ' + (st.exposureTime != null ? (st.exposureTime / 10).toFixed(2) + ' ms' : 'auto')
       + (st.iso != null ? ' · ISO ' + Math.round(st.iso) : '') + (st.frameRate ? ' · ' + Math.round(st.frameRate) + ' fps' : '');
-  } catch (e) { if (info) info.textContent = 'Exposure err: ' + (e.name || e.message); }
+  } catch (e) {
+    if (info) info.textContent = 'Exposure err: ' + (e.name || e.message);
+    appLog('Exposure ' + m + ' rejected: ' + (e.name || e.message), 'CAM_ERR');
+  }
 }
 on('expmode', 'input', applyExposure);
 on('isomode', 'input', applyExposure);
