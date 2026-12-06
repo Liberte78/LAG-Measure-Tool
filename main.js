@@ -61,6 +61,8 @@ async function arm() {
 
 function camStep(frameTime) {
   if (!S.camOk || video.readyState < 2) return;
+  const nowWall = performance.now();
+  if (frameTime && nowWall - frameTime > 250) return;
   const vw = video.videoWidth || 320, vh = video.videoHeight || 240;
   c2.drawImage(video, vw * 0.25, vh * 0.25, vw * 0.5, vh * 0.5, 0, 0, 4, 3);
   const d = c2.getImageData(0, 0, 4, 3).data;
