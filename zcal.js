@@ -15,6 +15,8 @@ function findConsistentTriple(arr) {
 async function beginZeroCal() {
   Z.prevOffset = getOffset();
   if ($('zPrompt')) $('zPrompt').style.display = 'none';
+  if ($('zcalInitSection')) $('zcalInitSection').style.display = 'block';
+  if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
   if (!S.autoActive) await arm();
   if (!S.autoActive) return;
   Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = [];
@@ -106,13 +108,25 @@ on('zeroCalBtn', 'click', () => {
 on('zKeepBtn', 'click', () => {
   if ($('zPrompt')) $('zPrompt').style.display = 'none';
   if ($('zcalNote')) $('zcalNote').textContent = 'Offset saved (' + (getOffset() > 0 ? '+' : '') + getOffset().toFixed(1) + ' ms). Ready.';
-  const ab = $('appBody');
-  if (ab) ab.classList.remove('locked');
+  if ($('zcalInitSection')) $('zcalInitSection').style.display = 'none';
+  if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'block';
+  const tc = $('testCard');
+  if (tc) tc.classList.remove('locked');
   setState('armed', 'Listening for sound…');
 });
 on('zRetryBtn', 'click', () => {
   setOffset(Z.prevOffset);
-  const ab = $('appBody');
-  if (ab) ab.classList.add('locked');
+  const tc = $('testCard');
+  if (tc) tc.classList.add('locked');
+  if ($('zcalInitSection')) $('zcalInitSection').style.display = 'block';
+  if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
+  beginZeroCal();
+});
+on('repeatCalBtn', 'click', () => {
+  const tc = $('testCard');
+  if (tc) tc.classList.add('locked');
+  if ($('zcalInitSection')) $('zcalInitSection').style.display = 'block';
+  if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
+  if ($('zcalNote')) $('zcalNote').textContent = 'Stand in a small room near a snappy light source (e.g. incandescent/halogen bulb). Toggle light ON loudly with ≥1 s intervals. 3 consistent rising-edge trials required.';
   beginZeroCal();
 });

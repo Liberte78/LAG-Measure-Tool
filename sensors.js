@@ -65,11 +65,32 @@ function gum(c) {
 async function startCameraStream() {
   if (S.vtrack) { try { S.vtrack.stop(); } catch (e) {} S.vtrack = null; }
   S.lastFrameTs = 0; S.measuredFps = 0;
-  const constraints = S.lock60
-    ? { video: { facingMode: { ideal: 'environment' }, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { min: 55, ideal: 60 } } }
-    : { video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, frameRate: { ideal: 60 } } };
+  let constraints = {
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1280, max: 1920 },
+      height: { ideal: 720, max: 1080 },
+      frameRate: { ideal: 120, min: 60 }
+    }
+  };
   let vs;
-  try { vs = await gum(constraints); } catch (e) { vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } }); }
+  try {
+    vs = await gum(constraints);
+  } catch (e) {
+    try {
+      constraints = {
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 640, max: 1280 },
+          height: { ideal: 480, max: 720 },
+          frameRate: { ideal: 60, min: 30 }
+        }
+      };
+      vs = await gum(constraints);
+    } catch (e2) {
+      vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } });
+    }
+  }
   video.srcObject = vs; await video.play();
   S.vtrack = vs.getVideoTracks()[0]; S.camOk = true; S.expCaps = null;
   await applyExposure();

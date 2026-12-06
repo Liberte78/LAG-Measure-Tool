@@ -39,7 +39,7 @@ function setState(m, txt) {
     s.className = m === 'running' ? 'run' : m === 'done' ? 'done' : (m === 'zcal' || m === 'zhold') ? 'cal' : '';
   }
   const b = $('zeroCalBtn'), c = $('zcalCard'), act = (m === 'zcal' || m === 'zhold');
-  if (b) { b.classList.toggle('active60', act); b.classList.toggle('on', !act); b.textContent = act ? 'Cancel Zero-Cal' : 'Zero-Cal'; }
+  if (b) { b.classList.toggle('active60', act); b.classList.toggle('on', !act); b.textContent = act ? 'Cancel calibration' : 'Calibration start'; }
   if (c) c.classList.toggle('cal-on', act);
 }
 function fmt(ms) { return (ms / 1000).toFixed(3) + '<small> s</small>'; }

@@ -68,13 +68,15 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
     <strong>Step 1: Zero-Lag Calibration</strong>
     <span class="note" id="calBadge" style="margin:0;font-weight:700">0.0 ms</span>
   </div>
-  <p class="note" style="margin-bottom:8px">Stand in a small room near a snappy light source (e.g. incandescent/halogen bulb). Toggle light <strong>ON</strong> loudly with ≥1 s intervals. 3 consistent rising-edge trials required.</p>
-  <div class="row" style="margin-top:8px;flex-wrap:nowrap">
-    <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Start Calibration</button>
-    <button type="button" class="mini" id="calMinus">−1</button>
-    <input type="number" id="calOffset" step="0.5" value="0">
-    <button type="button" class="mini" id="calPlus">+1</button>
-    <button type="button" class="mini" id="calZero">0</button>
+  <div id="zcalInitSection">
+    <p class="note" style="margin-bottom:8px">Stand in a small room near a snappy light source (e.g. incandescent/halogen bulb). Toggle light <strong>ON</strong> loudly with ≥1 s intervals. 3 consistent rising-edge trials required.</p>
+    <div class="row" style="margin-top:8px;flex-wrap:nowrap">
+      <button type="button" class="mini on" id="zeroCalBtn" style="flex:1">Calibration start</button>
+      <button type="button" class="mini" id="calMinus">−1</button>
+      <input type="number" id="calOffset" step="0.5" value="0">
+      <button type="button" class="mini" id="calPlus">+1</button>
+      <button type="button" class="mini" id="calZero">0</button>
+    </div>
   </div>
   <div class="zprompt" id="zPrompt">
     <div id="zPromptTxt"></div>
@@ -83,11 +85,14 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
       <button type="button" class="mini" id="zRetryBtn" style="flex:1">Retry</button>
     </div>
   </div>
+  <div id="zcalDoneSection" style="display:none;margin-top:8px">
+    <button type="button" class="mini" id="repeatCalBtn" style="width:100%">Repeat calibration</button>
+  </div>
   <p class="note" id="zcalNote">Mandatory setup step before running tests.</p>
 </div>
 
-<div id="appBody" class="locked">
-  <div class="card">
+<div id="appBody">
+  <div class="card locked" id="testCard">
     <div id="time">0.000<small> s</small></div>
     <div class="sbar"><div id="state">Locked (Complete Step 1)</div><div id="lastPill">Last: —</div></div>
     <div id="err"></div>
@@ -134,7 +139,7 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
         <option value="0.45">ISO: Medium (45%)</option>
         <option value="0.20">ISO: Low (20%)</option>
         <option value="0.75">ISO: High (75%)</option>
-        <option value="1.00">ISO: Max (100%)</option>
+        <option value="1.00" selected>ISO: Max (100%)</option>
         <option value="auto">ISO: Auto</option>
       </select>
     </div>
