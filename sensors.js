@@ -68,9 +68,9 @@ async function startCameraStream() {
   let constraints = {
     video: {
       facingMode: { ideal: 'environment' },
-      width: { ideal: 1280, max: 1920 },
-      height: { ideal: 720, max: 1080 },
-      frameRate: { ideal: 120, min: 60 }
+      width: { ideal: S.lock60 ? 320 : 640, max: 1280 },
+      height: { ideal: S.lock60 ? 240 : 480, max: 720 },
+      frameRate: { ideal: 60, min: 30 }
     }
   };
   let vs;
@@ -81,14 +81,14 @@ async function startCameraStream() {
       constraints = {
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 640, max: 1280 },
-          height: { ideal: 480, max: 720 },
-          frameRate: { ideal: 60, min: 30 }
+          width: { ideal: 320, max: 640 },
+          height: { ideal: 240, max: 480 },
+          frameRate: { ideal: 30, min: 30 }
         }
       };
       vs = await gum(constraints);
     } catch (e2) {
-      vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 60 } } });
+      vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 30 } } });
     }
   }
   video.srcObject = vs; await video.play();

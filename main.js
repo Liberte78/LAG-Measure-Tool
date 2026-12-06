@@ -40,7 +40,14 @@ async function arm() {
       if (S.lastFrameTs > 0 && now > S.lastFrameTs) {
         const instFps = 1000 / (now - S.lastFrameTs);
         S.measuredFps = S.measuredFps ? S.measuredFps * 0.85 + instFps * 0.15 : instFps;
-        if ($('fpsInfo')) $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)';
+        if ($('fpsInfo')) {
+          let memStr = '';
+          if (performance.memory) {
+            const memMb = (performance.memory.usedJSHeapSize / 1048576).toFixed(1);
+            memStr = ' · Heap: ' + memMb + ' MB';
+          }
+          $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)' + memStr;
+        }
       }
       S.lastFrameTs = now;
       camStep(now);

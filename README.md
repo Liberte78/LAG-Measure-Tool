@@ -1,4 +1,4 @@
-# LAG Measure Tool (Sound → Flash Latency Stopwatch) v1.7
+# LAG Measure Tool (Sound → Flash Latency Stopwatch) v1.8
 
 A lightweight, browser-based input lag measurement tool that turns your smartphone into an optical + acoustic latency meter. No extra hardware, soldering, or native app installation required. Features include automatic **Screen Wake Lock**, one-click **results export to clipboard**, and social media **Share Card generator**.
 
