@@ -74,23 +74,32 @@ async function startCameraStream() {
       frameRate: S.lock60 ? { ideal: 60, min: 55 } : { ideal: 60, min: 30 }
     }
   };
-  let vs;
-  try {
-    vs = await gum(constraints);
-  } catch (e) {
+  // Try tiers in order; log each failure so a silent drop to 30 FPS is visible in the log.
+  const tryTier = async (label, c) => {
     try {
-      constraints = {
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 320, max: 640 },
-          height: { ideal: 240, max: 480 },
-          frameRate: { ideal: 30, min: 30 }
-        }
-      };
-      vs = await gum(constraints);
-    } catch (e2) {
-      vs = await gum({ video: { facingMode: { ideal: 'environment' }, frameRate: { ideal: 30 } } });
+      const s = await gum(c);
+      appLog('Camera tier OK: ' + label, 'CAM');
+      return s;
+    } catch (err) {
+      appLog('Camera tier failed: ' + label + ' (' + (err.name || err.message) + ')', 'CAM');
+      return null;
     }
+  };
+  const envFacing = { ideal: 'environment' };
+  let vs = await tryTier(S.lock60 ? '320x240 @60 (min 55)' : '640x480 @30-60', constraints);
+  if (!vs && S.lock60) {
+    vs = await tryTier('640x480 @60 (min 55)', {
+      video: { facingMode: envFacing, width: { ideal: 640, max: 1280 }, height: { ideal: 480, max: 720 }, frameRate: { ideal: 60, min: 55 } }
+    });
+  }
+  if (!vs) {
+    vs = await tryTier('320x240 @30 (min 30)', {
+      video: { facingMode: envFacing, width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 480 }, frameRate: { ideal: 30, min: 30 } }
+    });
+  }
+  if (!vs) {
+    vs = await gum({ video: { facingMode: envFacing, frameRate: { ideal: 30 } } });
+    appLog('Camera tier OK: unconstrained fallback', 'CAM');
   }
   video.srcObject = vs; await video.play();
   S.vtrack = vs.getVideoTracks()[0]; S.camOk = true; S.expCaps = null;
