@@ -13,41 +13,30 @@ A lightweight, browser-based input lag measurement tool that turns your smartpho
 
 ---
 
-## ⚙️ How It Works
+## ⚙️ How It Works & Architecture
 
-### 1. Main App (Smartphone)
-The main stopwatch uses your phone's **microphone** and **camera sensor** simultaneously:
-1. **Acoustic Trigger (Start):** Continuous sample-by-sample audio monitoring listens for the physical *click* of your mouse button, keyboard switch, or controller button.
-2. **Optical Trigger (Stop):** The camera averages the brightness of the center area of your display and measures the exact frame timestamp when a sudden brightness jump (flash) occurs.
-3. **Zero-Lag Calibration (Step 1):** 
-   * Click **Calibration start** to calibrate your camera/audio pipeline delay. Supports both short light flashes (flash generator pulses) and light toggles.
-   * Allows both **positive and negative offset values**. Typing or adjusting an offset manually instantly unlocks the app and test controls, leaving a **Repeat calibration** button available.
-4. **Smart Filtering & Frame-Jitter Elimination:**
-   * Automatically accepts valid measurements between **5 ms and 300 ms** and resets if no flash occurs within **400 ms**.
-   * **Fastest (Min):** Tracks your lowest captured latency—representing true frame-aligned hardware/display delay without camera frame-interval jitter.
-   * **Top 5% Average:** Averages the fastest 5% of your runs (marked with `★` in history) for a stable, repeatable low-latency metric.
-   * **Trimmed Mean (1%):** Discards extreme outliers from both ends of your dataset to show a clean overall average.
-   * **High Performance on Start:** Automatically requests maximum possible frame rate (120/60 FPS), high resolution, maximum ISO, and shortest shutter speed (1.5 ms) right from the start, with camera options fully unlocked even during calibration.
+### 1. Main App (Smartphone) & Audio/Video Sync
+The stopwatch utilizes your phone's **microphone** and **camera sensor** simultaneously:
+* **Why separate tracks?** In browser Web APIs (`getUserMedia`), audio and video are captured by separate hardware media tracks (`MediaStreamTrack`). Browsers process them independently through native OS media pipelines. To align them without drift, the app uses a shared high-resolution monotonic clock (`performance.now()`) across both the audio worklet/script processor and video frame callbacks (`requestVideoFrameCallback`).
+* **Frame Rate & Performance (60 / 120 FPS):** The app requests maximum possible frame rates (ideal 120 / 60 FPS) and highest resolution with short shutter speeds (1.5 ms). DOM updates are heavily optimized and throttled to prevent layout reflow bottlenecks, ensuring smooth high-FPS operation.
 
-### 2. Display Flash Generator (`/test/`)
-The companion **Flash Generator** (`/test/`) provides a clean, controlled, zero-animation reference signal for baseline testing and calibration:
-* Displays a pure black screen (`#000`) and flashes pure white (`#FFF`) for **100 ms** the instant you press **Left Mouse Button**, **Spacebar**, or **any button on a connected gamepad** (DualSense / Xbox via Gamepad API).
-* Using this generator lets you measure your raw **system + browser + display pipeline latency** before testing actual games.
+### 2. Step 1: Zero-Lag Calibration Guide
+To eliminate smartphone audio/camera pipeline delay (typically 15–30 ms):
+1. **Environment:** Go into a relatively **dark room**.
+2. **Light Source:** Use a snappy light source such as an **analog incandescent bulb (tungsten/halogen)** or a **simple LED flashlight / torch** pointed near your phone.
+3. **Action:** Click **Calibration start**. Toggle the light ON/OFF or flash it quickly near the phone while making a distinct click or tapping a key near the microphone. 
+4. **Successful Trials:** The app captures 3 consistent flash/toggle-to-audio trials, computes the precise offset (supporting both **positive and negative values**), and unlocks the test controls.
+5. **Manual Entry & Recalibration:** You can also type an offset manually or adjust it with `−1`/`+1`. If an offset is set too high and results in negative latencies during testing (`< -10 ms`), the app will display a warning and suggest recalibration.
 
 ---
 
 ## 🎮 Real-World Use Cases
 
 ### Measuring Cloud Streaming & Capture Card (Grabber) Latency
-Ideal for measuring end-to-end input delay in home setups where video is routed through a capture card (USB/PCIe grabber) or local/cloud streaming solutions. Quickly compare:
+Ideal for measuring end-to-end input delay in home setups where video is routed through a capture card (USB/PCIe grabber) or local/cloud streaming solutions:
 * Direct console-to-TV/monitor latency vs. capture card / OBS preview / streaming passthrough latency.
 * Different display modes (Game Mode ON/OFF, VRR, 60 Hz vs. 120 Hz).
 * Wired vs. wireless controller polling latency.
-
-### Measuring Directly Inside Actual Games
-With the right setup, you can also measure real in-game input lag without the flash generator:
-1. **Mute all in-game audio** (so game sound effects don't falsely trigger the stopwatch before your button press).
-2. **Point your phone camera at a dark area of the screen** and press your input loudly and distinctly.
 
 ---
 
@@ -55,4 +44,4 @@ With the right setup, you can also measure real in-game input lag without the fl
 
 1. Open the **Flash Generator** (`.../test/`) on your PC or PS5 browser and click **Enter Full Screen**.
 2. Open the **Main App** on your phone and point the rear camera at the center of the screen (~15–30 cm away).
-3. Click **Calibration start** and flash/toggle light (or use manual offset), then click **Start test** to build your **Fastest** and **Top 5%** metrics.
+3. Click **Calibration start**, flash/toggle your light (or enter offset), then click **Start test** to build your **Fastest** and **Top 5%** metrics.

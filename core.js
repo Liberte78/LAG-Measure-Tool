@@ -48,7 +48,11 @@ function thr() {
   const sSens = $('sthr') ? +$('sthr').value : 80, fSens = $('fthr') ? +$('fthr').value : 78;
   return { s: ((101 - sSens) / 100) * 0.5, f: Math.max(2, Math.round((101 - fSens) * 0.8)), sSens, fSens };
 }
+let lastUpdUiTs = 0;
 function updUI() {
+  const now = performance.now();
+  if (now - lastUpdUiTs < 200) return;
+  lastUpdUiTs = now;
   const t = thr();
   if ($('st')) $('st').style.left = (t.s / 0.5 * 100) + '%';
   if ($('ft')) $('ft').style.left = Math.min(100, t.f / 80 * 100) + '%';

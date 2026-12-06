@@ -1,6 +1,6 @@
 const Z = {
   audioEvents: [], candT: 0, candDir: 0, stableLum: null,
-  samples: [], armAfter: 0, prevOffset: 0
+  samples: [], armAfter: 0, prevOffset: 0, cooldownUntil: 0
 };
 
 function findConsistentTriple(arr) {
@@ -19,7 +19,7 @@ async function beginZeroCal() {
   if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
   if (!S.autoActive) await arm();
   if (!S.autoActive) return;
-  Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = [];
+  Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = []; Z.cooldownUntil = 0;
   Z.armAfter = performance.now() + 600;
   if ($('time')) $('time').innerHTML = fmt(0);
   if ($('zcalNote')) $('zcalNote').textContent = 'Flash or toggle light ON/OFF near mic/camera (3 consistent trials required).';
@@ -27,7 +27,7 @@ async function beginZeroCal() {
 }
 
 function zcalOnAudio(now) {
-  if (now >= Z.armAfter) {
+  if (now >= Z.armAfter && now >= Z.cooldownUntil) {
     Z.audioEvents.push(now);
     while (Z.audioEvents.length > 20 || (Z.audioEvents.length > 0 && now - Z.audioEvents[0] > 1500)) {
       Z.audioEvents.shift();
@@ -59,8 +59,8 @@ function commitZeroSample(edgeT, audioT) {
 }
 
 function zcalStep(ft, avgLum, jumpScore) {
-  if (Z.stableLum === null || ft < Z.armAfter) {
-    Z.stableLum = Z.stableLum === null ? avgLum : Z.stableLum * 0.6 + avgLum * 0.4;
+  if (Z.stableLum === null || ft < Z.armAfter || ft < Z.cooldownUntil) {
+    if (Z.stableLum !== null) Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
     return;
   }
   const flashThr = Math.max(8, thr().f * 0.8);
@@ -69,7 +69,7 @@ function zcalStep(ft, avgLum, jumpScore) {
 
   if (jumpScore >= flashThr || delta >= flashThr) {
     const edgeTime = ft;
-    if (Z.candT && edgeTime - Z.candT < 300) return;
+    if (Z.candT && edgeTime - Z.candT < 400) return;
     Z.candT = edgeTime;
 
     let bestAudioT = 0, bestDiff = 999999;
@@ -80,8 +80,10 @@ function zcalStep(ft, avgLum, jumpScore) {
         bestAudioT = at;
       }
     }
-    if (bestAudioT > 0) commitZeroSample(edgeTime, bestAudioT);
-    else {
+    if (bestAudioT > 0) {
+      Z.cooldownUntil = ft + 600;
+      commitZeroSample(edgeTime, bestAudioT);
+    } else {
       setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Flash detected (no click paired in ±450ms) — try again…');
     }
   }
