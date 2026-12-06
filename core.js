@@ -60,29 +60,23 @@ function copyResultsToClipboard() {
   const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
   const trimVal = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1);
   
-  const text = `LAG Measure Tool Results (v1.8)
+  const text = `LAG Measure Tool Results (v1.9)
 Total measurements: ${n}
 Fastest (Min): ${minVal} ms
 Top 5% Avg: ${top5Val} ms
 Trimmed Avg: ${trimVal} ms
 Raw history: ${S.results.map(r => r.toFixed(1) + 'ms').join(', ')}`;
 
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'resultlag.txt';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-
-  const btn = $('copyBtn');
-  if (btn) {
-    const orig = btn.textContent;
-    btn.textContent = 'Saved to file!';
-    setTimeout(() => { btn.textContent = orig; }, 1500);
-  }
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = $('copyBtn');
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }
+  }).catch(() => {
+    prompt('Copy results manually:', text);
+  });
 }
 on('copyBtn', 'click', copyResultsToClipboard);
 
@@ -116,7 +110,7 @@ function generateShareCard() {
 
   ctx.fillStyle = '#f5eef8';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAG Measure Tool v1.8', 40, 65);
+  ctx.fillText('LAG Measure Tool v1.9', 40, 65);
 
   ctx.fillStyle = '#00e5ff';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
