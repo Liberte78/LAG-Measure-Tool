@@ -32,7 +32,7 @@ Once calibrated, you measure device and system latency by capturing the acoustic
 * **How it works:** You make a loud click with your input device (mouse click, keyboard keypress, or gamepad button) near the phone's microphone. The app listens for the sound, starts the stopwatch, and stops when the phone camera detects the visual flash on screen.
 * **Two ways to test:**
   * **Option A (In-Game Testing):** Open the app on your smartphone, place it in front of your screen, and measure real in-game actions (such as weapon muzzle flashes, explosions, or menu transitions) while clicking your mouse or controller. *(Purely optical/acoustic measurement — no game modification or hacking required).*
-  * **Option B (Using the Flash Generator - More Repeatable):** Open the dedicated Flash Generator page (`.../test/`) on your PC, console, or TV browser, and click your mouse, keyboard, or controller to trigger controlled flashes and test system response time.
+  * **Option B (Using the Flash Generator - More Repeatable):** Open the dedicated Flash Generator page (👉 [https://liberte78.github.io/LAG-Measure-Tool/test/]) on your PC, console(if possible), or TV browser, and click your mouse, keyboard, or controller to trigger controlled flashes and test system response time.
 
 ---
 
