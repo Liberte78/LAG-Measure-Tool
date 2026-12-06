@@ -167,8 +167,12 @@ function setupContinuousAudio(stream) {
     const now = performance.now();
     if (S.mode === 'armed') {
       // Guard against false 0 ms: if the screen is already bright/flashing, do not start stopwatch
-      if (S.isScreenFlashing || S.lastJump >= Math.max(10, thr().f * 0.65)) {
-        appLog('Sound ignored: screen already flashing (lastJump=' + S.lastJump.toFixed(1) + ')', 'TEST_REJECT');
+      // Reject only sounds that arrive more than 60 ms after the flash began. The click that
+      // triggers the flash (keyboard/mouse) is heard after the OLED has already lit up, so a
+      // flash that is still fresh must not block it.
+      const flashAgeMs = S.isScreenFlashing ? now - (S.flashStartTs || 0) : 0;
+      if (flashAgeMs > 60) {
+        appLog('Sound ignored: screen already flashing for ' + flashAgeMs.toFixed(0) + ' ms (lastJump=' + S.lastJump.toFixed(1) + ')', 'TEST_REJECT');
         return;
       }
       appLog('Sound detected! Starting stopwatch... (pk=' + pk.toFixed(3) + ' >= thr=' + currentThr.toFixed(3) + ')', 'TEST');

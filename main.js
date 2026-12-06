@@ -95,8 +95,12 @@ function camStep(frameTime) {
   const effectiveJump = Math.max(jumpScore, overallJump);
   S.lastJump = effectiveJump;
   const flashThreshold = thr().f;
-  S.isScreenFlashing = (effectiveJump >= Math.max(8, flashThreshold * 0.65)) ||
+  const flashingNow = (effectiveJump >= Math.max(8, flashThreshold * 0.65)) ||
     (S.baseAvgLum != null && (avgLum - S.baseAvgLum) >= Math.max(8, flashThreshold * 0.65));
+  // Remember when the current flash began; the sound guard only blocks sounds that arrive
+  // well after a flash started (release clicks), not the click that caused it.
+  if (flashingNow && !S.isScreenFlashing) S.flashStartTs = frameTime || performance.now();
+  S.isScreenFlashing = flashingNow;
 
   if (S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + effectiveJump * 0.08;
   if ($('fl')) $('fl').style.width = Math.min(100, effectiveJump / 80 * 100) + '%';
