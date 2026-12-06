@@ -81,7 +81,7 @@ function zcalStep(ft, avgLum, jumpScore) {
       }
     }
     if (bestAudioT > 0) {
-      Z.cooldownUntil = ft + 600;
+      Z.cooldownUntil = ft + 1000;
       commitZeroSample(edgeTime, bestAudioT);
     } else {
       setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Flash detected (no click paired in ±450ms) — try again…');

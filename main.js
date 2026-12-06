@@ -120,7 +120,7 @@ function finish(now) {
   const raw = (now || performance.now()) - S.t0;
   const dt = raw - getOffset();
   if ($('time')) $('time').innerHTML = fmt(Math.max(0, dt));
-  S.cooldownUntil = performance.now() + 180;
+  S.cooldownUntil = performance.now() + 1000;
   if (dt < -10) {
     setState('cooldown', 'Negative lag (' + dt.toFixed(1) + ' ms) — Offset too high? Recalibrate.');
     if ($('err')) { $('err').style.display = 'block'; $('err').textContent = 'Warning: Negative latency detected (' + dt.toFixed(1) + ' ms). Calibration offset is too high. Please recalibrate.'; }
