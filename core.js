@@ -70,6 +70,81 @@ Raw history: ${S.results.map(r => r.toFixed(1) + 'ms').join(', ')}`;
 }
 on('copyBtn', 'click', copyResultsToClipboard);
 
+function generateShareCard() {
+  const n = S.results.length;
+  if (!n) {
+    alert('No measurements to generate card.');
+    return;
+  }
+  const sorted = S.results.slice().sort((a, b) => a - b);
+  const minVal = sorted[0].toFixed(1);
+  const k5 = Math.max(1, Math.ceil(n * 0.05));
+  const top5Val = (sorted.slice(0, k5).reduce((a, b) => a + b, 0) / k5).toFixed(1);
+  const cut = n >= 5 ? Math.max(1, Math.floor(n * 0.01)) : 0;
+  const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
+  const trimVal = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1);
+
+  const canvas = $('shareCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  const grad = ctx.createLinearGradient(0, 0, 800, 420);
+  grad.addColorStop(0, '#120d18');
+  grad.addColorStop(1, '#1b1424');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 800, 420);
+
+  ctx.strokeStyle = '#e6397a';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 780, 400);
+
+  ctx.fillStyle = '#f5eef8';
+  ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+  ctx.fillText('LAG Measure Tool v1.5', 40, 65);
+
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = '16px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Input Latency Test Results', 40, 92);
+
+  const drawBox = (x, y, w, h, label, val, color) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#312440';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.fillStyle = '#9e8fb0';
+    ctx.font = '14px system-ui, -apple-system, sans-serif';
+    ctx.fillText(label, x + 20, y + 32);
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 36px system-ui, -apple-system, sans-serif';
+    ctx.fillText(val, x + 20, y + 80);
+  };
+
+  drawBox(40, 130, 224, 110, 'Fastest (Min)', minVal + ' ms', '#00e5ff');
+  drawBox(288, 130, 224, 110, 'Top 5% Avg', top5Val + ' ms', '#2ee59d');
+  drawBox(536, 130, 224, 110, 'Trimmed Avg', trimVal + ' ms', '#ff4f8b');
+
+  ctx.fillStyle = '#9e8fb0';
+  ctx.font = '14px system-ui, -apple-system, sans-serif';
+  ctx.fillText(`Total Trials: ${n} · Date: ${new Date().toLocaleDateString()}`, 40, 290);
+  ctx.fillText('github.com/liberte78/LAG-Measure-Tool', 40, 320);
+
+  const modal = $('cardModal');
+  if (modal) modal.style.display = 'flex';
+}
+on('cardBtn', 'click', generateShareCard);
+on('closeCardBtn', 'click', () => { const m = $('cardModal'); if (m) m.style.display = 'none'; });
+on('downloadCardBtn', 'click', () => {
+  const canvas = $('shareCanvas');
+  if (!canvas) return;
+  const link = document.createElement('a');
+  link.download = 'lag-measure-results.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
 function getOffset() {
   const el = $('calOffset'), v = el ? parseFloat(el.value) : 0;
   return isNaN(v) ? 0 : v;

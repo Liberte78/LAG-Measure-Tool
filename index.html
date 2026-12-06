@@ -105,6 +105,7 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
       <button type="button" class="p" id="autoBtn">Start test</button>
       <button type="button" id="reset">Reset counter</button>
       <button type="button" id="copyBtn">Copy results</button>
+      <button type="button" id="cardBtn" style="background:var(--ac2);color:#0b1318">Share Card</button>
     </div>
   </div>
 
@@ -167,6 +168,16 @@ a.btn{display:block;text-align:center;text-decoration:none;padding:10px;border-r
   <span>by liberte</span>
 </div>
 </main>
+<div id="cardModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:100;align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:440px;width:100%;text-align:center">
+    <h3 style="margin:0 0 10px;font-size:16px">Shareable Results Card</h3>
+    <canvas id="shareCanvas" width="800" height="420" style="width:100%;height:auto;border-radius:10px;border:1px solid var(--bd);margin-bottom:10px"></canvas>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="p" id="downloadCardBtn">Download PNG</button>
+      <button type="button" id="closeCardBtn">Close</button>
+    </div>
+  </div>
+</div>
 <script src="core.js?v=1.5"></script>
 <script src="sensors.js?v=1.5"></script>
 <script src="zcal.js?v=1.5"></script>

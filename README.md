@@ -33,10 +33,17 @@ To eliminate smartphone audio/camera pipeline delay (typically 15–30 ms):
 ## 🎮 Real-World Use Cases
 
 ### Measuring Cloud Streaming & Capture Card (Grabber) Latency
-Ideal for measuring end-to-end input delay in home setups where video is routed through a capture card (USB/PCIe grabber) or local/cloud streaming solutions:
+Ideal for measuring end-to-end input delay in home setups where video is routed through a capture card (USB/PCIe grabber) or local/cloud streaming solutions (e.g. cloud gaming via streaming apps, remote desktop, or game streaming):
 * Direct console-to-TV/monitor latency vs. capture card / OBS preview / streaming passthrough latency.
 * Different display modes (Game Mode ON/OFF, VRR, 60 Hz vs. 120 Hz).
 * Wired vs. wireless controller polling latency.
+
+### Standalone In-Game Testing (Without Companion App)
+You can also use the app directly inside any game without opening the PC flash generator:
+1. Position your smartphone in a relatively dark room pointing at your monitor or TV.
+2. Mute your speakers or position the phone so it captures the physical acoustic click of your mouse, keyboard, or controller.
+3. Trigger an in-game action that produces an immediate high-contrast visual flash (such as a weapon muzzle flash, explosion, or menu transition) while clicking or pressing a button.
+4. The app measures acoustic-to-optical latency under real gameplay and streaming conditions (ideal for testing PC games via cloud streaming, remote play, or frame-generation technologies).
 
 ---
 
