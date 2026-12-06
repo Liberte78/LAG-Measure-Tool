@@ -6,13 +6,18 @@ const $ = id => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
 const MIN_VALID_MS = -20, MAX_VALID_MS = 1000, TIMEOUT_MS = 1500, ZCAL_PAIR_MS = 450;
 
-function appLog(msg) {
-  const t = '[' + new Date().toISOString().slice(11, 23) + '] ' + msg;
-  console.log('%c[LAG Log] ' + t, 'color: #00e5ff');
+function appLog(msg, phase = 'SYS') {
+  const elapsedSec = S.sessionStart ? ((performance.now() - S.sessionStart) / 1000).toFixed(2) : '0.00';
+  const timeStr = new Date().toISOString().slice(11, 23);
+  const entry = `[${timeStr} | +${elapsedSec}s | ${phase}] ${msg}`;
+  console.log('%c[LAG Log] ' + entry, 'color: #00e5ff');
+  if (!S.eventLog) S.eventLog = [];
+  S.eventLog.push(entry);
+  if (S.eventLog.length > 300) S.eventLog.shift();
   const e = $('err');
   if (e && S.lastErr) {
     e.style.display = 'block';
-    e.textContent = t;
+    e.textContent = entry;
   }
 }
 
@@ -22,7 +27,7 @@ const S = {
   results: [], loopOn: false, lastErr: '', rvfcOn: false, expCaps: null,
   lock60: false, lastFrameTs: 0, measuredFps: 0, audioPeakHold: 0, lastJump: 0,
   micFloor: 0.015, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0,
-  wakeLock: null, curGrid: null
+  wakeLock: null, curGrid: null, sessionStart: performance.now(), eventLog: []
 };
 
 async function requestWakeLock() {
@@ -46,49 +51,59 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 
-function copyResultsToClipboard() {
+function exportFullLog() {
   const n = S.results.length;
-  if (!n) {
-    alert('No measurements to export.');
-    return;
-  }
-  const sorted = S.results.slice().sort((a, b) => a - b);
-  const minVal = sorted[0].toFixed(1);
-  const k5 = Math.max(1, Math.ceil(n * 0.05));
-  const top5Val = (sorted.slice(0, k5).reduce((a, b) => a + b, 0) / k5).toFixed(1);
+  const sorted = n ? S.results.slice().sort((a, b) => a - b) : [];
+  const minVal = n ? sorted[0].toFixed(1) : '—';
+  const top5Val = n ? (sorted.slice(0, Math.max(1, Math.ceil(n * 0.05))).reduce((a, b) => a + b, 0) / Math.max(1, Math.ceil(n * 0.05))).toFixed(1) : '—';
   const cut = n >= 5 ? Math.max(1, Math.floor(n * 0.01)) : 0;
   const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
-  const trimVal = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1);
-  
+  const trimVal = trimmed.length ? (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1) : '—';
+
   const offset = getOffset();
   const fps = S.measuredFps ? S.measuredFps.toFixed(1) + ' fps' : 'N/A';
   const micF = Math.round(S.micFloor / 0.5 * 100) + '%';
   const lumF = Math.round(S.lumFloor / 80 * 100) + '%';
 
-  const text = `LAG Measure Tool Diagnostics & Results (v1.10)
-----------------------------------------
-Calibration Offset: ${offset > 0 ? '+' : ''}${offset.toFixed(1)} ms
-Camera FPS: ${fps}
-Mic Floor: ${micF}
-Flash Floor: ${lumF}
-Total measurements: ${n}
-Fastest (Min): ${minVal} ms
-Top 5% Avg: ${top5Val} ms
-Trimmed Avg: ${trimVal} ms
-Raw history: ${S.results.map((r, i) => `#${i+1}: ${r.toFixed(1)}ms`).join(', ')}`;
+  const text = `==================================================
+LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.11)
+Exported at: ${new Date().toLocaleString()}
+==================================================
+[SYSTEM STATE & METADATA]
+- Calibration Offset: ${offset > 0 ? '+' : ''}${offset.toFixed(1)} ms
+- Camera FPS: ${fps}
+- JS Heap Memory: ${performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB' : 'N/A'}
+- Mic Floor: ${micF}
+- Flash Floor: ${lumF}
+- Total Measurements: ${n}
+- Fastest (Min): ${minVal} ms
+- Top 5% Avg: ${top5Val} ms
+- Trimmed Avg: ${trimVal} ms
+- Raw History: ${n ? S.results.map((r, i) => `#${i+1}: ${r.toFixed(1)}ms`).join(', ') : 'None'}
 
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = $('copyBtn');
-    if (btn) {
-      const orig = btn.textContent;
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = orig; }, 1500);
-    }
-  }).catch(() => {
-    prompt('Copy results manually:', text);
-  });
+[CHRONOLOGICAL EVENT TIMELINE (Phases & Raw Events)]
+${S.eventLog && S.eventLog.length ? S.eventLog.join('\n') : '(No events logged yet)'}
+==================================================`;
+
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'resultlag.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  appLog('Exported full diagnostic log (resultlag.txt)', 'EXPORT');
+  const btn = $('copyBtn');
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = 'Saved resultlag.txt!';
+    setTimeout(() => { btn.textContent = orig; }, 2000);
+  }
 }
-on('copyBtn', 'click', copyResultsToClipboard);
+on('copyBtn', 'click', exportFullLog);
 
 function generateShareCard() {
   const n = S.results.length;
@@ -120,7 +135,7 @@ function generateShareCard() {
 
   ctx.fillStyle = '#f5eef8';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAG Measure Tool v1.10', 40, 65);
+  ctx.fillText('LAG Measure Tool v1.11', 40, 65);
 
   ctx.fillStyle = '#00e5ff';
   ctx.font = '16px system-ui, -apple-system, sans-serif';
@@ -172,6 +187,7 @@ function getOffset() {
 function setOffset(v) {
   const clean = Math.round(v * 10) / 10;
   if ($('calOffset')) $('calOffset').value = clean;
+  appLog('Calibration offset set to ' + clean + ' ms', 'CAL');
   const b = $('calBadge');
   if (b) {
     b.textContent = (clean > 0 ? '+' : '') + clean.toFixed(1) + ' ms';
@@ -194,6 +210,7 @@ on('calPlus', 'click', () => setOffset(getOffset() + 1));
 
 function setState(m, txt) {
   S.mode = m;
+  appLog('State -> ' + m + ' (' + txt + ')', 'STATE');
   const s = $('state');
   if (s) {
     s.textContent = txt;

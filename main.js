@@ -18,6 +18,7 @@ async function arm() {
   }
   S.autoActive = true;
   S.cooldownUntil = 0;
+  appLog('Test armed, listening for sound...', 'ARM');
   await requestWakeLock();
   if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
   S.baseGrid = null; S.lockedGrid = null;
@@ -89,7 +90,10 @@ function camStep(frameTime) {
 
   const ft = frameTime || performance.now();
   if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum, effectiveJump);
-  else if (S.autoActive && S.mode === 'running' && effectiveJump >= thr().f) finish(ft);
+  else if (S.autoActive && S.mode === 'running' && effectiveJump >= thr().f) {
+    appLog('Raw flash detected (effectiveJump=' + effectiveJump.toFixed(1) + ' >= thr=' + thr().f + ')', 'RAW_FLASH');
+    finish(ft);
+  }
 
   if (!S.baseGrid) {
     S.baseGrid = cur;
@@ -128,7 +132,7 @@ function loop() {
     else if (S.mode === 'running') {
       const elapsed = Math.max(0, (now - S.t0) - getOffset());
       if ($('time')) $('time').innerHTML = fmt(elapsed);
-      if (now - S.t0 > TIMEOUT_MS) { if ($('time')) $('time').innerHTML = fmt(0); S.cooldownUntil = now + 150; setState('cooldown', 'No flash (>400 ms) — reset'); }
+      if (now - S.t0 > TIMEOUT_MS) { if ($('time')) $('time').innerHTML = fmt(0); S.cooldownUntil = now + 150; appLog('Timeout (>1500ms) - no flash detected', 'TIMEOUT'); setState('cooldown', 'No flash (>1500 ms) — reset'); }
     }
   }
   requestAnimationFrame(loop);

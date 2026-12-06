@@ -14,6 +14,7 @@ function findConsistentTriple(arr) {
 
 async function beginZeroCal() {
   Z.prevOffset = getOffset();
+  appLog('Zero-Lag Calibration initiated', 'CAL');
   if ($('zPrompt')) $('zPrompt').style.display = 'none';
   if ($('zcalInitSection')) $('zcalInitSection').style.display = 'block';
   if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
@@ -31,6 +32,7 @@ async function beginZeroCal() {
 function zcalOnAudio(now) {
   if (now >= Z.armAfter && now >= Z.cooldownUntil) {
     Z.audioEvents.push(now);
+    appLog('Zero-cal audio event recorded at ' + now.toFixed(0), 'CAL_AUDIO');
     while (Z.audioEvents.length > 20 || (Z.audioEvents.length > 0 && now - Z.audioEvents[0] > 1500)) {
       Z.audioEvents.shift();
     }
@@ -39,7 +41,7 @@ function zcalOnAudio(now) {
 
 function commitZeroSample(edgeT, audioT) {
   const diff = edgeT - audioT;
-  appLog('Zero-cal sample: diff=' + diff.toFixed(1) + 'ms');
+  appLog('Zero-cal sample paired: diff=' + diff.toFixed(1) + 'ms (samples: ' + (Z.samples.length + 1) + ')', 'CAL_COMMIT');
   Z.audioEvents = []; Z.candT = 0;
   if (Math.abs(diff) <= ZCAL_PAIR_MS) {
     Z.samples.push(Math.abs(diff));
@@ -72,6 +74,7 @@ function zcalStep(ft, avgLum, jumpScore) {
   Z.stableLum = Z.stableLum * 0.92 + avgLum * 0.08;
 
   if (jumpScore >= flashThr || delta >= flashThr) {
+    appLog('Zero-cal flash edge detected (jumpScore=' + jumpScore.toFixed(1) + ', delta=' + delta.toFixed(1) + ')', 'RAW_FLASH_CAL');
     const edgeTime = ft;
     if (Z.candT && edgeTime - Z.candT < 400) return;
     Z.candT = edgeTime;

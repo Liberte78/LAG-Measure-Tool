@@ -124,12 +124,13 @@ function setupContinuousAudio(stream) {
     }
     if (pk < thr().s) return;
     const now = performance.now();
+    appLog('Raw audio peak detected (pk=' + pk.toFixed(3) + ' >= thr=' + thr().s.toFixed(3) + ')', 'RAW_AUDIO');
     if (S.mode === 'armed') {
-      appLog('Sound detected! Starting stopwatch...');
+      appLog('Sound detected! Starting stopwatch...', 'TEST');
       start(now);
     }
     else if (S.mode === 'zcal') {
-      appLog('Sound recorded for calibration at ' + now.toFixed(0));
+      appLog('Sound recorded for calibration at ' + now.toFixed(0), 'CAL_AUDIO');
       zcalOnAudio(now);
     }
   };
