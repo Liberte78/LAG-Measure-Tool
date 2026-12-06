@@ -91,7 +91,7 @@ function exportFullLog() {
   const batInfo = S.battery ? `${Math.round(S.battery.level * 100)}% (${S.battery.charging ? 'Charging' : 'Discharging'})` : 'N/A';
 
   const text = `==================================================
-LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.15)
+LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.17)
 Exported at: ${new Date().toLocaleString()}
 ==================================================
 [SYSTEM STATE & METADATA]
@@ -162,7 +162,7 @@ function generateShareCard() {
 
   ctx.fillStyle = '#f5eef8';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAG Measure Tool v1.12', 40, 65);
+  ctx.fillText('LAG Measure Tool v1.17', 40, 65);
 
   ctx.fillStyle = '#00e5ff';
   ctx.font = '16px system-ui, -apple-system, sans-serif';

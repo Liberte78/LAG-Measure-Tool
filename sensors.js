@@ -36,7 +36,8 @@ async function applyExposure() {
   }
   S.expCaps = et;
   const curVal = num ? clampExpMs(num.value) : clampExpMs(sl.value);
-  const safeMin = Math.min(et.max, Math.max(et.min, 4));
+  // exposureTime is in 0.1 ms units: 40 = 4 ms (v1.13 intended 4 ms but wrote 4 units = 0.4 ms)
+  const safeMin = Math.min(et.max, Math.max(et.min, 40));
   const manUnits = Math.min(et.max, Math.max(et.min, Math.round(curVal * 10)));
   if ($('expv')) $('expv').textContent = (m === 'min' ? (safeMin / 10).toFixed(2) : curVal.toFixed(1)) + ' ms';
   const expConstraint = m === 'auto' ? { exposureMode: 'continuous' } : { exposureMode: 'manual', exposureTime: m === 'min' ? safeMin : manUnits };
@@ -94,6 +95,10 @@ async function startCameraStream() {
   video.srcObject = vs; await video.play();
   S.vtrack = vs.getVideoTracks()[0]; S.camOk = true; S.expCaps = null;
   await applyExposure();
+  try {
+    const st = S.vtrack.getSettings();
+    appLog('Camera settings: ' + (st.width || '?') + 'x' + (st.height || '?') + ' @' + (st.frameRate ? Math.round(st.frameRate) : '?') + 'fps, exposure=' + (st.exposureTime != null ? (st.exposureTime / 10).toFixed(1) + 'ms' : 'auto') + ', ISO=' + (st.iso != null ? Math.round(st.iso) : 'auto'), 'CAM');
+  } catch (e) {}
 }
 const initFpsBtn = $('fpsLockBtn');
 if (initFpsBtn) {

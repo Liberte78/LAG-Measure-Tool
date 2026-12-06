@@ -47,7 +47,12 @@ async function arm() {
             const memMb = (performance.memory.usedJSHeapSize / 1048576).toFixed(1);
             memStr = ' · Heap: ' + memMb + ' MB';
           }
-          $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)' + memStr;
+          const slow = S.measuredFps < 45;
+          $('fpsInfo').textContent = '~' + Math.round(S.measuredFps) + ' fps (' + (1000 / S.measuredFps).toFixed(1) + ' ms/f)' + memStr
+            + (slow ? ' ⚠ low FPS: timing resolution ±' + (1000 / S.measuredFps / 2).toFixed(0) + ' ms — use more light' : '');
+          $('fpsInfo').style.color = slow ? 'var(--bad)' : '';
+          if (slow && !S.lowFpsLogged) { S.lowFpsLogged = true; appLog('Low camera FPS (~' + Math.round(S.measuredFps) + ') — timing resolution degraded', 'FPS_WARN'); }
+          if (!slow && S.measuredFps > 52) S.lowFpsLogged = false;
         }
       }
       S.lastFrameTs = now;
