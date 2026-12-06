@@ -176,6 +176,7 @@ function finish(now) {
     setState('done', 'Hit: ' + dt.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
     S.results.push(dt);
+    saveStorage();
     renderHist();
   } else {
     setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms > ' + MAX_VALID_MS + ' ms)');
@@ -187,6 +188,7 @@ function finish(now) {
 on('autoBtn', 'click', arm);
 on('reset', 'click', () => {
   S.results = []; S.baseGrid = null; S.lockedGrid = null; S.baseGridInit = false; S.baseAvgLum = null; S.lockedAvgLum = null;
+  saveStorage();
   renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
   setState(S.autoActive ? 'armed' : 'idle', S.autoActive ? 'Counter reset — listening…' : 'Ready');
 });

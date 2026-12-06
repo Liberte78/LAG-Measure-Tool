@@ -6,15 +6,36 @@ const $ = id => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
 const MIN_VALID_MS = 10, MAX_VALID_MS = 1000, TIMEOUT_MS = 1500, ZCAL_PAIR_MS = 450;
 
+let savedLog = [];
+let savedResults = [];
+try {
+  const l = localStorage.getItem('lag_eventLog');
+  if (l) savedLog = JSON.parse(l);
+  const r = localStorage.getItem('lag_results');
+  if (r) savedResults = JSON.parse(r);
+} catch (e) {}
+
+function saveStorage() {
+  try {
+    localStorage.setItem('lag_eventLog', JSON.stringify(S.eventLog));
+    localStorage.setItem('lag_results', JSON.stringify(S.results));
+  } catch (e) {}
+}
+
+if (navigator.getBattery) {
+  navigator.getBattery().then(bat => { S.battery = bat; }).catch(() => {});
+}
+
 function appLog(msg, phase = 'SYS') {
   const elapsedSec = S.sessionStart ? ((performance.now() - S.sessionStart) / 1000).toFixed(2) : '0.00';
   const timeStr = new Date().toISOString().slice(11, 23);
   const entry = `[${timeStr} | +${elapsedSec}s | ${phase}] ${msg}`;
   if (!S.eventLog) S.eventLog = [];
   S.eventLog.push(entry);
-  if (S.eventLog.length > 1200) {
-    S.eventLog = S.eventLog.slice(-1000);
+  if (S.eventLog.length > 1500) {
+    S.eventLog = S.eventLog.slice(-1200);
   }
+  saveStorage();
   const e = $('err');
   if (e && S.lastErr) {
     e.style.display = 'block';
@@ -25,11 +46,11 @@ function appLog(msg, phase = 'SYS') {
 const S = {
   ctx: null, procNode: null, vtrack: null, camOk: false, autoActive: false,
   mode: 'idle', t0: 0, cooldownUntil: 0, baseGrid: null, lockedGrid: null,
-  results: [], loopOn: false, lastErr: '', rvfcOn: false, expCaps: null,
+  results: savedResults, loopOn: false, lastErr: '', rvfcOn: false, expCaps: null,
   lock60: true, lastFrameTs: 0, measuredFps: 0, audioPeakHold: 0, lastJump: 0,
   micFloor: 0.02, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0,
   wakeLock: null, curGrid: null, baseGridInit: false, isScreenFlashing: false,
-  prevAudioPk: 0, sessionStart: performance.now(), eventLog: []
+  prevAudioPk: 0, sessionStart: performance.now(), eventLog: savedLog, battery: null
 };
 
 async function requestWakeLock() {
@@ -66,14 +87,18 @@ function exportFullLog() {
   const fps = S.measuredFps ? S.measuredFps.toFixed(1) + ' fps' : 'N/A';
   const micF = Math.round(S.micFloor / 0.5 * 100) + '%';
   const lumF = Math.round(S.lumFloor / 80 * 100) + '%';
+  const uptimeSec = ((performance.now() - S.sessionStart) / 1000).toFixed(1);
+  const batInfo = S.battery ? `${Math.round(S.battery.level * 100)}% (${S.battery.charging ? 'Charging' : 'Discharging'})` : 'N/A';
 
   const text = `==================================================
-LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.12)
+LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.15)
 Exported at: ${new Date().toLocaleString()}
 ==================================================
 [SYSTEM STATE & METADATA]
 - Calibration Offset: ${offset > 0 ? '+' : ''}${offset.toFixed(1)} ms
 - Camera FPS: ${fps}
+- Session Uptime: ${uptimeSec} s
+- Battery Level/State: ${batInfo}
 - JS Heap Memory: ${performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(1) + ' MB' : 'N/A'}
 - Mic Floor: ${micF}
 - Flash Floor: ${lumF}
