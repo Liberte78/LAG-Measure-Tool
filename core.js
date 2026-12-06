@@ -11,8 +11,64 @@ const S = {
   mode: 'idle', t0: 0, cooldownUntil: 0, baseGrid: null, lockedGrid: null,
   results: [], loopOn: false, lastErr: '', rvfcOn: false, expCaps: null,
   lock60: false, lastFrameTs: 0, measuredFps: 0, audioPeakHold: 0, lastJump: 0,
-  micFloor: 0.015, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0
+  micFloor: 0.015, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0,
+  wakeLock: null
 };
+
+async function requestWakeLock() {
+  if ('wakeLock' in navigator && !S.wakeLock) {
+    try {
+      S.wakeLock = await navigator.wakeLock.request('screen');
+      S.wakeLock.addEventListener('release', () => { S.wakeLock = null; });
+    } catch (e) {}
+  }
+}
+async function releaseWakeLock() {
+  if (S.wakeLock) {
+    try { await S.wakeLock.release(); } catch (e) {}
+    S.wakeLock = null;
+  }
+}
+
+document.addEventListener('visibilitychange', async () => {
+  if (S.wakeLock !== null && document.visibilityState === 'visible') {
+    await requestWakeLock();
+  }
+});
+
+function copyResultsToClipboard() {
+  const n = S.results.length;
+  if (!n) {
+    alert('No measurements to copy.');
+    return;
+  }
+  const sorted = S.results.slice().sort((a, b) => a - b);
+  const minVal = sorted[0].toFixed(1);
+  const k5 = Math.max(1, Math.ceil(n * 0.05));
+  const top5Val = (sorted.slice(0, k5).reduce((a, b) => a + b, 0) / k5).toFixed(1);
+  const cut = n >= 5 ? Math.max(1, Math.floor(n * 0.01)) : 0;
+  const trimmed = cut > 0 ? sorted.slice(cut, n - cut) : sorted;
+  const trimVal = (trimmed.reduce((a, b) => a + b, 0) / trimmed.length).toFixed(1);
+  
+  const text = `LAG Measure Tool Results (v1.5)
+Total measurements: ${n}
+Fastest (Min): ${minVal} ms
+Top 5% Avg: ${top5Val} ms
+Trimmed Avg: ${trimVal} ms
+Raw history: ${S.results.map(r => r.toFixed(1) + 'ms').join(', ')}`;
+
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = $('copyBtn');
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    }
+  }).catch(() => {
+    prompt('Copy results manually:', text);
+  });
+}
+on('copyBtn', 'click', copyResultsToClipboard);
 
 function getOffset() {
   const el = $('calOffset'), v = el ? parseFloat(el.value) : 0;

@@ -2,6 +2,7 @@ async function arm() {
   const b = $('autoBtn');
   if (S.autoActive && S.mode !== 'zcal' && S.mode !== 'zhold') {
     S.autoActive = false;
+    releaseWakeLock();
     if (b) { b.textContent = 'Start test'; b.classList.add('p'); }
     setState('idle', 'Stopped');
     return;
@@ -16,6 +17,7 @@ async function arm() {
     catch (e) { S.procNode = null; S.lastErr = 'MIC: ' + (e.name || e.message); }
   }
   S.autoActive = true;
+  await requestWakeLock();
   if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
   S.baseGrid = null; S.lockedGrid = null;
   if ($('time')) $('time').innerHTML = fmt(0);

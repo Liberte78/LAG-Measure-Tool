@@ -19,6 +19,7 @@ async function beginZeroCal() {
   if ($('zcalDoneSection')) $('zcalDoneSection').style.display = 'none';
   if (!S.autoActive) await arm();
   if (!S.autoActive) return;
+  await requestWakeLock();
   Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = []; Z.cooldownUntil = 0;
   Z.armAfter = performance.now() + 600;
   if ($('time')) $('time').innerHTML = fmt(0);
