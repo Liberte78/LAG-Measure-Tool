@@ -1,5 +1,5 @@
 const Z = {
-  audioEvents: [], candT: 0, candDir: 0, stableLum: null,
+  audioEvents: [], candT: 0, candDir: 0, stableLum: null, pendingEdge: null,
   samples: [], armAfter: 0, prevOffset: 0, cooldownUntil: 0
 };
 
@@ -21,7 +21,7 @@ async function beginZeroCal() {
   if (!S.autoActive) await arm();
   if (!S.autoActive) return;
   await requestWakeLock();
-  Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = []; Z.cooldownUntil = 0;
+  Z.audioEvents = []; Z.candT = 0; Z.candDir = 0; Z.stableLum = null; Z.samples = []; Z.cooldownUntil = 0; Z.pendingEdge = null;
   S.cooldownUntil = 0;
   Z.armAfter = performance.now() + 300;
   if ($('time')) $('time').innerHTML = fmt(0);
@@ -36,13 +36,20 @@ function zcalOnAudio(now) {
     while (Z.audioEvents.length > 20 || (Z.audioEvents.length > 0 && now - Z.audioEvents[0] > 1500)) {
       Z.audioEvents.shift();
     }
+    // A light edge seen before its click was recorded waits here; the click pairs with it now.
+    if (Z.pendingEdge !== null && Math.abs(now - Z.pendingEdge) <= ZCAL_PAIR_MS) {
+      const e = Z.pendingEdge;
+      Z.pendingEdge = null;
+      Z.cooldownUntil = e + 1000;
+      commitZeroSample(e, now);
+    }
   }
 }
 
 function commitZeroSample(edgeT, audioT) {
   const diff = edgeT - audioT;
   appLog('Zero-cal sample paired: diff=' + diff.toFixed(1) + 'ms (samples: ' + (Z.samples.length + 1) + ')', 'CAL_COMMIT');
-  Z.audioEvents = []; Z.candT = 0;
+  Z.audioEvents = []; Z.candT = 0; Z.pendingEdge = null;
   if (Math.abs(diff) <= ZCAL_PAIR_MS) {
     Z.samples.push(Math.abs(diff));
     if ($('time')) $('time').innerHTML = fmt(Math.abs(diff));
@@ -95,7 +102,10 @@ function zcalStep(ft, avgLum, jumpScore) {
       Z.cooldownUntil = ft + 1000;
       commitZeroSample(edgeTime, bestAudioT);
     } else {
-      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Flash detected (no click paired in ±450ms) — try again…');
+      // Click not recorded yet: keep the edge and pair it when the sound arrives (within ±450 ms).
+      Z.pendingEdge = edgeTime;
+      appLog('Zero-cal edge waiting for click (±450 ms)', 'CAL_WAIT');
+      setState('zcal', 'ZERO-CAL (' + Z.samples.length + '): Flash detected, waiting for click…');
     }
   }
 }
@@ -129,7 +139,7 @@ on('calPlus', 'click', () => { setOffset(getOffset() + 1); manualOffsetApplied()
 
 on('zeroCalBtn', 'click', () => {
   if (S.mode === 'zcal' || S.mode === 'zhold') {
-    Z.audioEvents = []; Z.candT = 0;
+    Z.audioEvents = []; Z.candT = 0; Z.pendingEdge = null;
     if ($('zPrompt')) $('zPrompt').style.display = 'none';
     if ($('zcalNote')) $('zcalNote').textContent = 'Subtracted from measured lag. Flash/toggle light (3×).';
     setState('armed', 'Calibration cancelled'); return;
