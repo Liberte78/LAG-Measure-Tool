@@ -70,7 +70,7 @@ async function startCameraStream() {
       facingMode: { ideal: 'environment' },
       width: { ideal: S.lock60 ? 320 : 640, max: 1280 },
       height: { ideal: S.lock60 ? 240 : 480, max: 720 },
-      frameRate: { ideal: 60, min: 30 }
+      frameRate: S.lock60 ? { ideal: 60, min: 55 } : { ideal: 60, min: 30 }
     }
   };
   let vs;
@@ -94,6 +94,11 @@ async function startCameraStream() {
   video.srcObject = vs; await video.play();
   S.vtrack = vs.getVideoTracks()[0]; S.camOk = true; S.expCaps = null;
   await applyExposure();
+}
+const initFpsBtn = $('fpsLockBtn');
+if (initFpsBtn) {
+  initFpsBtn.classList.toggle('active60', S.lock60);
+  initFpsBtn.textContent = S.lock60 ? '60 FPS Lock: ON' : 'Lock 60 FPS (320×240)';
 }
 on('fpsLockBtn', 'click', async () => {
   S.lock60 = !S.lock60; const b = $('fpsLockBtn');
@@ -122,15 +127,31 @@ function setupContinuousAudio(stream) {
       }
       return;
     }
-    if (pk < thr().s) return;
+    const currentThr = thr().s;
+    if (pk < currentThr) {
+      S.prevAudioPk = pk;
+      return;
+    }
+    const audioJump = pk - (S.prevAudioPk || 0);
+    S.prevAudioPk = pk;
+
+    // Reject slow rising drone/hum if it doesn't have an impulsive click onset
+    if (audioJump < 0.03 && pk < S.micFloor * 3.5 + 0.12) {
+      return;
+    }
+
     const now = performance.now();
-    appLog('Raw audio peak detected (pk=' + pk.toFixed(3) + ' >= thr=' + thr().s.toFixed(3) + ')', 'RAW_AUDIO');
     if (S.mode === 'armed') {
-      appLog('Sound detected! Starting stopwatch...', 'TEST');
+      // Guard against false 0 ms: if the screen is already bright/flashing, do not start stopwatch
+      if (S.isScreenFlashing || S.lastJump >= Math.max(10, thr().f * 0.65)) {
+        appLog('Sound ignored: screen already flashing (lastJump=' + S.lastJump.toFixed(1) + ')', 'TEST_REJECT');
+        return;
+      }
+      appLog('Sound detected! Starting stopwatch... (pk=' + pk.toFixed(3) + ' >= thr=' + currentThr.toFixed(3) + ')', 'TEST');
       start(now);
     }
     else if (S.mode === 'zcal') {
-      appLog('Sound recorded for calibration at ' + now.toFixed(0), 'CAL_AUDIO');
+      appLog('Sound recorded for calibration at ' + now.toFixed(0) + ' (pk=' + pk.toFixed(3) + ')', 'CAL_AUDIO');
       zcalOnAudio(now);
     }
   };

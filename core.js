@@ -4,16 +4,17 @@ window.onerror = (m, u, l) => {
 };
 const $ = id => document.getElementById(id);
 const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
-const MIN_VALID_MS = -20, MAX_VALID_MS = 1000, TIMEOUT_MS = 1500, ZCAL_PAIR_MS = 450;
+const MIN_VALID_MS = 10, MAX_VALID_MS = 1000, TIMEOUT_MS = 1500, ZCAL_PAIR_MS = 450;
 
 function appLog(msg, phase = 'SYS') {
   const elapsedSec = S.sessionStart ? ((performance.now() - S.sessionStart) / 1000).toFixed(2) : '0.00';
   const timeStr = new Date().toISOString().slice(11, 23);
   const entry = `[${timeStr} | +${elapsedSec}s | ${phase}] ${msg}`;
-  console.log('%c[LAG Log] ' + entry, 'color: #00e5ff');
   if (!S.eventLog) S.eventLog = [];
   S.eventLog.push(entry);
-  if (S.eventLog.length > 300) S.eventLog.shift();
+  if (S.eventLog.length > 1200) {
+    S.eventLog = S.eventLog.slice(-1000);
+  }
   const e = $('err');
   if (e && S.lastErr) {
     e.style.display = 'block';
@@ -25,9 +26,10 @@ const S = {
   ctx: null, procNode: null, vtrack: null, camOk: false, autoActive: false,
   mode: 'idle', t0: 0, cooldownUntil: 0, baseGrid: null, lockedGrid: null,
   results: [], loopOn: false, lastErr: '', rvfcOn: false, expCaps: null,
-  lock60: false, lastFrameTs: 0, measuredFps: 0, audioPeakHold: 0, lastJump: 0,
-  micFloor: 0.015, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0,
-  wakeLock: null, curGrid: null, sessionStart: performance.now(), eventLog: []
+  lock60: true, lastFrameTs: 0, measuredFps: 0, audioPeakHold: 0, lastJump: 0,
+  micFloor: 0.02, lumFloor: 4, lastAdaptTs: 0, manualMicUntil: 0, manualFlashUntil: 0,
+  wakeLock: null, curGrid: null, baseGridInit: false, isScreenFlashing: false,
+  prevAudioPk: 0, sessionStart: performance.now(), eventLog: []
 };
 
 async function requestWakeLock() {
@@ -66,7 +68,7 @@ function exportFullLog() {
   const lumF = Math.round(S.lumFloor / 80 * 100) + '%';
 
   const text = `==================================================
-LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.11)
+LAG MEASURE TOOL - COMPREHENSIVE DIAGNOSTIC LOG (v1.12)
 Exported at: ${new Date().toLocaleString()}
 ==================================================
 [SYSTEM STATE & METADATA]
@@ -135,7 +137,7 @@ function generateShareCard() {
 
   ctx.fillStyle = '#f5eef8';
   ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText('LAG Measure Tool v1.11', 40, 65);
+  ctx.fillText('LAG Measure Tool v1.12', 40, 65);
 
   ctx.fillStyle = '#00e5ff';
   ctx.font = '16px system-ui, -apple-system, sans-serif';

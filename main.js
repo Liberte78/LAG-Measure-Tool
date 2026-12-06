@@ -21,7 +21,7 @@ async function arm() {
   appLog('Test armed, listening for sound...', 'ARM');
   await requestWakeLock();
   if (b) { b.textContent = 'Stop test'; b.classList.remove('p'); }
-  S.baseGrid = null; S.lockedGrid = null;
+  S.baseGrid = null; S.lockedGrid = null; S.baseGridInit = false;
   if ($('time')) $('time').innerHTML = fmt(0);
   if (!S.loopOn) { S.loopOn = true; requestAnimationFrame(loop); }
   if (!S.camOk) {
@@ -68,12 +68,14 @@ function camStep(frameTime) {
   const refAvg = (S.mode === 'running' && S.lockedAvgLum != null) ? S.lockedAvgLum : S.baseAvgLum;
   let j1 = 0, j2 = 0, j3 = 0, sr = 0, sg = 0, sb = 0, sumLum = 0;
   const cur = S.curGrid || (S.curGrid = new Float32Array(12));
+  if (!S.baseGrid) S.baseGrid = new Float32Array(12);
+
   for (let i = 0; i < 12; i++) {
     const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
     sr += r; sg += g; sb += b;
     const lum = 0.299 * r + 0.587 * g + 0.114 * b;
     cur[i] = lum; sumLum += lum;
-    if (ref) {
+    if (ref && S.baseGridInit) {
       const j = (S.mode === 'running') ? Math.max(0, lum - ref[i]) : Math.abs(lum - ref[i]);
       if (j > j1) { j3 = j2; j2 = j1; j1 = j; }
       else if (j > j2) { j3 = j2; j2 = j; }
@@ -81,23 +83,28 @@ function camStep(frameTime) {
     }
   }
   const avgLum = sumLum / 12;
-  const jumpScore = ref ? (j1 + j2) / 2 : 0;
-  const overallJump = refAvg != null ? Math.max(0, avgLum - refAvg) : 0;
+  const jumpScore = (ref && S.baseGridInit) ? (j1 + j2) / 2 : 0;
+  const overallJump = (refAvg != null && S.baseGridInit) ? Math.max(0, avgLum - refAvg) : 0;
   const effectiveJump = Math.max(jumpScore, overallJump);
   S.lastJump = effectiveJump;
+  const flashThreshold = thr().f;
+  S.isScreenFlashing = (effectiveJump >= Math.max(8, flashThreshold * 0.65)) ||
+    (S.baseAvgLum != null && (avgLum - S.baseAvgLum) >= Math.max(8, flashThreshold * 0.65));
+
   if (S.mode === 'idle') S.lumFloor = S.lumFloor * 0.92 + effectiveJump * 0.08;
   if ($('fl')) $('fl').style.width = Math.min(100, effectiveJump / 80 * 100) + '%';
 
   const ft = frameTime || performance.now();
   if (S.autoActive && S.mode === 'zcal') zcalStep(ft, avgLum, effectiveJump);
-  else if (S.autoActive && S.mode === 'running' && effectiveJump >= thr().f) {
-    appLog('Raw flash detected (effectiveJump=' + effectiveJump.toFixed(1) + ' >= thr=' + thr().f + ')', 'RAW_FLASH');
+  else if (S.autoActive && S.mode === 'running' && effectiveJump >= flashThreshold) {
+    appLog('Flash edge detected (effectiveJump=' + effectiveJump.toFixed(1) + ' >= thr=' + flashThreshold + ')', 'RAW_FLASH');
     finish(ft);
   }
 
-  if (!S.baseGrid) {
-    S.baseGrid = cur;
+  if (!S.baseGridInit) {
+    S.baseGrid.set(cur);
     S.baseAvgLum = avgLum;
+    S.baseGridInit = true;
   } else if (S.mode === 'armed' || S.mode === 'idle' || S.mode === 'zcal' || S.mode === 'cooldown') {
     for (let i = 0; i < 12; i++) S.baseGrid[i] = S.baseGrid[i] * 0.82 + cur[i] * 0.18;
     S.baseAvgLum = S.baseAvgLum * 0.82 + avgLum * 0.18;
@@ -117,8 +124,8 @@ function loop() {
   if (S.autoActive && S.mode === 'idle' && now - S.lastAdaptTs > 1500) {
     S.lastAdaptTs = now;
     if (now > S.manualMicUntil && $('sthr')) {
-      const targetS = Math.min(0.45, Math.max(0.025, S.micFloor * 2.2 + 0.015));
-      $('sthr').value = Math.min(97, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
+      const targetS = Math.min(0.40, Math.max(0.16, S.micFloor * 3.5 + 0.10));
+      $('sthr').value = Math.min(85, Math.max(10, Math.round(101 - (targetS / 0.5) * 100)));
     }
     if (now > S.manualFlashUntil && $('fthr')) {
       const targetF = Math.min(72, Math.max(8, Math.round(S.lumFloor * 2.4 + 8)));
@@ -132,7 +139,12 @@ function loop() {
     else if (S.mode === 'running') {
       const elapsed = Math.max(0, (now - S.t0) - getOffset());
       if ($('time')) $('time').innerHTML = fmt(elapsed);
-      if (now - S.t0 > TIMEOUT_MS) { if ($('time')) $('time').innerHTML = fmt(0); S.cooldownUntil = now + 150; appLog('Timeout (>1500ms) - no flash detected', 'TIMEOUT'); setState('cooldown', 'No flash (>1500 ms) — reset'); }
+      if (now - S.t0 > TIMEOUT_MS) {
+        if ($('time')) $('time').innerHTML = fmt(0);
+        S.cooldownUntil = now + 400;
+        appLog('Timeout (>1500ms) - no flash detected', 'TIMEOUT');
+        setState('cooldown', 'No flash (>1500 ms) — reset');
+      }
     }
   }
   requestAnimationFrame(loop);
@@ -140,7 +152,7 @@ function loop() {
 
 function start(now) {
   S.t0 = now || performance.now();
-  S.lockedGrid = S.baseGrid ? new Float32Array(S.baseGrid) : null;
+  S.lockedGrid = (S.baseGrid && S.baseGridInit) ? new Float32Array(S.baseGrid) : null;
   S.lockedAvgLum = S.baseAvgLum;
   setState('running', 'Sound! Waiting for flash…');
 }
@@ -148,24 +160,32 @@ function start(now) {
 function finish(now) {
   const raw = (now || performance.now()) - S.t0;
   const dt = raw - getOffset();
-  appLog('Flash detected! Raw: ' + raw.toFixed(1) + 'ms, dt: ' + dt.toFixed(1) + 'ms');
+  appLog('Flash detected! Raw: ' + raw.toFixed(1) + 'ms, dt: ' + dt.toFixed(1) + 'ms', 'FLASH_HIT');
   if ($('time')) $('time').innerHTML = fmt(Math.max(0, dt));
   S.cooldownUntil = performance.now() + 1000;
-  if (dt < -10) {
+  if (dt < 0) {
     setState('cooldown', 'Negative lag (' + dt.toFixed(1) + ' ms) — Offset too high? Recalibrate.');
-    if ($('err')) { $('err').style.display = 'block'; $('err').textContent = 'Warning: Negative latency detected (' + dt.toFixed(1) + ' ms). Calibration offset is too high. Please recalibrate.'; }
-  } else if (dt >= MIN_VALID_MS && dt <= MAX_VALID_MS) {
-    const accepted = Math.max(0, dt);
-    setState('done', 'Hit: ' + accepted.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
+    appLog('Rejected: Negative latency (' + dt.toFixed(1) + ' ms)', 'REJECT_NEG');
+    if ($('err')) { $('err').style.display = 'block'; $('err').textContent = 'Warning: Negative latency (' + dt.toFixed(1) + ' ms). Offset too high.'; }
+  } else if (dt < MIN_VALID_MS) {
+    setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms < ' + MIN_VALID_MS + ' ms — too fast)');
+    appLog('Rejected: Latency ' + dt.toFixed(1) + ' ms is below physical minimum (' + MIN_VALID_MS + ' ms)', 'REJECT_FAST');
+  } else if (dt <= MAX_VALID_MS) {
+    setState('done', 'Hit: ' + dt.toFixed(1) + ' ms (raw ' + raw.toFixed(0) + ')');
     try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-    S.results.push(accepted); renderHist();
-  } else { setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms)'); }
+    S.results.push(dt);
+    renderHist();
+  } else {
+    setState('cooldown', 'Ignored (' + dt.toFixed(1) + ' ms > ' + MAX_VALID_MS + ' ms)');
+    appLog('Rejected: Latency ' + dt.toFixed(1) + ' ms exceeds max limit', 'REJECT_SLOW');
+  }
   S.mode = 'cooldown';
 }
 
 on('autoBtn', 'click', arm);
 on('reset', 'click', () => {
-  S.results = []; S.baseGrid = null; S.lockedGrid = null; S.baseAvgLum = null; S.lockedAvgLum = null; renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
+  S.results = []; S.baseGrid = null; S.lockedGrid = null; S.baseGridInit = false; S.baseAvgLum = null; S.lockedAvgLum = null;
+  renderHist(); if ($('time')) $('time').innerHTML = fmt(0);
   setState(S.autoActive ? 'armed' : 'idle', S.autoActive ? 'Counter reset — listening…' : 'Ready');
 });
 setState('idle', 'Ready');
